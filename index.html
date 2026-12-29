@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MorrisCountyFlood&amp;Weather</title>
+<meta name="description" content="Live river levels, flood forecasts, warnings and weather for all 39 towns in Morris County, NJ. Unofficial. Uses National Weather Service and USGS data.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#0a0535"><meta name="apple-mobile-web-app-title" content="Flood watch">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* Category colors follow the National Weather Service: yellow, orange, red, purple. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0c1a1d);--ink:light-dark(#10272c,#e9f2f2);--soft:light-dark(#4a6167,#a5bcc0);--line:light-dark(#cfdcde,#2b4449);--panel:light-dark(#eaf2f2,#142a2f);
+--river:light-dark(#0b6478,#5cc3d6);--deep:#0a3a45;--none:#5f9ea0;--action:#f2d21b;--minor:#f28a1c;--moderate:#d8262c;--major:#9a35c9}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:60px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h2{font-size:clamp(26px,5vw,36px);line-height:1.1;font-weight:700}h3{font-size:19px;line-height:1.25}
+a{color:var(--river);text-underline-offset:3px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--river);outline-offset:2px}
+.w{max-width:1120px;margin:auto;padding-inline:16px}
+body>section{padding-block:clamp(32px,5vw,56px);border-top:1px solid var(--line)}
+.lead{color:var(--soft);max-width:62ch;margin-top:8px}
+.small{font-size:15px;color:var(--soft)}
+.btn{min-height:46px;padding:8px 18px;border:0;border-radius:6px;background:var(--river);color:light-dark(#fff,#06222a);font-weight:600;cursor:pointer}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.tabs button{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;background:var(--c,var(--none));vertical-align:-1px;flex:none}
+[data-c=none]{--c:var(--none)}[data-c=action]{--c:var(--action)}[data-c=minor]{--c:var(--minor)}[data-c=moderate]{--c:var(--moderate)}[data-c=major]{--c:var(--major)}
+ul{list-style:none;margin:0;padding:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style id="cosmic">
+/* Space theme. Decoration uses cyan, blue and pink only: yellow, orange, red and purple are reserved for flood levels. */
+:root[data-look=space]{color-scheme:dark;--bg:#080620;--ink:#f3f2ff;--soft:#b9bbe6;--line:#2c2a63;--panel:#14113d;--river:#45e6ff;--deep:#060318;--major:#c45cff;--moderate:#ff3b4e;--minor:#ff9a2e;--action:#ffe14a;--none:#3fd9b4}
+[data-look=space] body{background:#080620}
+[data-look=space] body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(1.5px 1.5px at 40px 60px,#fff,#0000),radial-gradient(1px 1px at 130px 20px,#9fe8ff,#0000),radial-gradient(1px 1px at 200px 150px,#fff,#0000),radial-gradient(1.5px 1.5px at 270px 240px,#ffb8ec,#0000),radial-gradient(1px 1px at 90px 210px,#fff,#0000),radial-gradient(90vmax 60vmax at 105% 8%,#ff3fb533,#0000 65%),radial-gradient(90vmax 70vmax at -10% 55%,#1b7bff40,#0000 65%),radial-gradient(80vmax 50vmax at 90% 100%,#12e0c22e,#0000 65%),#080620;background-size:310px 290px,310px 290px,310px 290px,310px 290px,310px 290px,auto,auto,auto,auto}
+[data-look=space] body>section{border-color:#2c2a6399}
+[data-look=space] #hero{--s1:#0a0535;--s2:#0d5b86;background:linear-gradient(var(--s1),#1a1670 45%,var(--s2) 88%)}
+[data-look=space] #hero[data-sky=night]{--s1:#04021a;--s2:#0b4768;background:linear-gradient(var(--s1),#110b46 45%,var(--s2) 88%)}
+[data-look=space] #hero:is([data-sky=dawn],[data-sky=dusk]){--s1:#0c0536;--s2:#a32d72;background:linear-gradient(var(--s1),#3b1674 50%,var(--s2) 90%)}
+[data-look=space] #hero:is([data-wx=cloud],[data-wx=rain],[data-wx=snow],[data-wx=storm],[data-wx=fog]){--s1:#08062b;--s2:#155a80;background:linear-gradient(var(--s1),#1c1a5a 48%,var(--s2) 90%)}
+[data-look=space] #hero::before,[data-look=space] #hero::after{content:"";position:absolute;z-index:-4;left:-40%;width:180%;height:420px;top:-60px;background:radial-gradient(42% 34% at 30% 42%,#1effc26b,#0000),radial-gradient(38% 26% at 58% 55%,#2aa8ff70,#0000),radial-gradient(30% 24% at 78% 36%,#ff4fd06b,#0000);transform:rotate(-9deg);animation:aur 19s ease-in-out infinite alternate}
+[data-look=space] #hero::after{top:auto;bottom:90px;height:340px;opacity:.7;background:radial-gradient(40% 30% at 66% 50%,#1effc25c,#0000),radial-gradient(36% 30% at 30% 48%,#ff4fd052,#0000);transform:rotate(7deg);animation-duration:27s;animation-direction:alternate-reverse}
+@keyframes aur{from{translate:-7% 0;scale:1 .85}to{translate:8% 14px;scale:1.12 1.15}}
+[data-look=space] #hero #stars{opacity:.95;z-index:-3;background-size:190px 160px;animation:tw 5s ease-in-out infinite alternate}@keyframes tw{to{opacity:.5}}
+[data-look=space] #hero .cl{opacity:0}[data-look=space] #hero:is([data-wx=part],[data-wx=cloud],[data-wx=rain],[data-wx=snow],[data-wx=storm]) .cl{opacity:.08}
+.meteor{display:none}
+[data-look=space] .meteor{display:block;position:absolute;z-index:-2;top:70px;right:-140px;width:130px;height:2px;border-radius:2px;background:linear-gradient(90deg,#fff,#7fefff00);rotate:-24deg;opacity:0;animation:met 11s linear infinite 2s}
+@keyframes met{0%{translate:0 0;opacity:0}1%{opacity:1}8%{translate:-760px 330px;opacity:0}100%{translate:-760px 330px;opacity:0}}
+#orb svg{display:none}[data-look=space] #hero #orb{opacity:1;width:220px;height:160px;border-radius:0;background:none;right:6%;bottom:calc(var(--lv,20px) - 30px);animation:hov 9s ease-in-out infinite alternate}[data-look=space] #orb svg{display:block;filter:drop-shadow(0 0 22px #ff6fcf80)}
+@keyframes hov{to{translate:0 -10px}}
+[data-look=space] #bank b{background:linear-gradient(#18c9f2,#2450e8 45%,#080620)}
+[data-look=space] #bank .w1{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' preserveAspectRatio='none'%3E%3Cpath d='M0 12C40 0 80 0 120 12S200 24 240 12V24H0Z' fill='%233d7bff' fill-opacity='.75'/%3E%3C/svg%3E")}[data-look=space] #bank .w2{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' preserveAspectRatio='none'%3E%3Cpath d='M0 12C40 0 80 0 120 12S200 24 240 12V24H0Z' fill='%2318c9f2' fill-opacity='1'/%3E%3C/svg%3E");filter:drop-shadow(0 -2px 7px #5ff6ff)}
+[data-look=space] #trees{fill:#0a0630}
+[data-look=space] .tube{background:#05031cd9;box-shadow:0 0 0 1px #5b7dff66,0 0 22px #2aa8ff40}
+[data-look=space] .tube .fill{background:linear-gradient(#5ff6ff,#22a7ff 40%,#2b3fe0)}[data-look=space] .tube .fill::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' preserveAspectRatio='none'%3E%3Cpath d='M0 12C40 0 80 0 120 12S200 24 240 12V24H0Z' fill='%235ff6ff' fill-opacity='1'/%3E%3C/svg%3E") 0 0/60px 6px}
+[data-look=space] .st b,[data-look=space] #clock,[data-look=space] #temp{text-shadow:0 0 22px #45e6ff99}
+[data-look=space] #head{text-shadow:0 2px 18px #060318}[data-look=space] #sub{text-shadow:0 1px 10px #060318}
+[data-look=space] #lang,[data-look=space] #look{background:#0a073580;border-color:#8df3ff99}
+[data-look=space] .btn{background:linear-gradient(100deg,#4df0ff,#7aa8ff);color:#07052a;box-shadow:0 0 24px #45e6ff4d}[data-look=space] .go .alt{background:none;color:#7ff0ff;box-shadow:none}
+[data-look=space] #act{background:linear-gradient(100deg,#4a0b27,#2b0a3a)}[data-look=space] .calls a{background:#12082f;border-color:#ff7fb099}
+[data-look=space] #act nav a,[data-look=space] .tabs button[aria-pressed=true]{background:linear-gradient(100deg,#4df0ff,#ff8ddc);color:#0a0630;border-color:#0000}
+[data-look=space] #house{background:#0f0c36}
+[data-look=space] :is(.verdict,.mapx,#cams img){box-shadow:0 0 0 1px #4a5cff59,0 10px 40px #2a4bff33}
+[data-look=space] #ch{filter:drop-shadow(0 0 7px #45e6ff66)}
+[data-look=space] #rainbars .t i{background:linear-gradient(90deg,#2b6bff,#4df0ff)}[data-look=space] #days .rg i{background:linear-gradient(90deg,#3d8bff,#4df0ff 45%,#ff7fd2)}
+[data-look=space] #crests .bar i{background:#2b3fa8}[data-look=space] #crests .me .bar i{background:var(--c)}
+[data-look=space] .dk{filter:invert(1) hue-rotate(200deg) brightness(1.4) contrast(.92) saturate(1.25)}
+[data-look=space] #map .leaflet-control-layers{background:#14113d;color:#f3f2ff}
+[data-look=space] footer{background:linear-gradient(#0d0a33,#060318)}
+#look{background:none;border:1px solid #ffffff80;border-radius:6px;min-height:44px;padding:4px 14px;font-weight:600;cursor:pointer}.tools{display:flex;gap:8px;flex:none}
+@media (prefers-reduced-motion:reduce){.meteor{display:none!important}}
+</style>
+<script>{let v='space';try{v=localStorage.lpfwLook||v}catch{}document.documentElement.dataset.look=v}</script>
+</head>
+<body>
+<style>
+#example{background:#f2d21b;color:#1b1a08;padding:10px 0;font-weight:600}
+#hero{position:relative;overflow:hidden;isolation:isolate;color:#fff;border-top:10px solid var(--c,var(--none));--s1:#0a4a70;--s2:#17708f;background:linear-gradient(var(--s1),var(--s2) 85%)}
+#hero[data-sky=night]{--s1:#040c1f;--s2:#0c3a52}#hero[data-sky=dawn]{--s1:#1d3566;--s2:#94505f}#hero[data-sky=dusk]{--s1:#1b2358;--s2:#8c3f58}
+#hero[data-wx=cloud],#hero[data-wx=rain],#hero[data-wx=snow],#hero[data-wx=storm],#hero[data-wx=fog]{--s1:#23404f;--s2:#3f6878}
+#hero[data-sky=night]:is([data-wx=cloud],[data-wx=rain],[data-wx=snow],[data-wx=storm],[data-wx=fog]){--s1:#0b1826;--s2:#22404f}
+#orb{position:absolute;z-index:-3;right:14%;bottom:calc(var(--lv,20px) - 6px);width:130px;height:130px;border-radius:50%;background:radial-gradient(#ffe9a3 34%,#ffe9a333 36%,#ffe9a300 70%)}
+[data-sky=night] #orb{background:radial-gradient(circle at 64% 42%,#0000 26%,#eef4ff 27% 36%,#eef4ff22 37%,#0000 70%)}
+:is([data-wx=cloud],[data-wx=rain],[data-wx=snow],[data-wx=storm],[data-wx=fog]) #orb{opacity:.25}
+#stars{position:absolute;inset:0;z-index:-4;opacity:0;background:radial-gradient(1.5px 1.5px at 20px 30px,#fff,#0000),radial-gradient(1px 1px at 90px 80px,#fff,#0000),radial-gradient(1.5px 1.5px at 150px 20px,#fff9,#0000),radial-gradient(1px 1px at 60px 130px,#fffc,#0000);background-size:190px 160px}
+[data-sky=night] #stars{opacity:.8}:is([data-wx=cloud],[data-wx=rain],[data-wx=snow],[data-wx=storm]) #stars{opacity:0}
+.cl{position:absolute;z-index:-2;width:260px;opacity:0;fill:#fff;animation:drift 70s linear infinite}
+.cl:nth-of-type(2){top:150px;width:360px;animation-duration:110s;animation-delay:-60s}.cl:nth-of-type(1){top:24px;animation-delay:-25s}
+:is([data-wx=part],[data-wx=cloud],[data-wx=rain],[data-wx=snow],[data-wx=storm]) .cl{opacity:.13}
+#fall{position:absolute;inset:-200px 0 0;z-index:-1;display:none;opacity:.38}
+:is([data-wx=rain],[data-wx=storm]) #fall{display:block;background:repeating-linear-gradient(100deg,#0000 0 21px,#cfeaf5 21px 22px,#0000 22px 47px);-webkit-mask:repeating-linear-gradient(#0000 0 26px,#000 40px 50px);mask:repeating-linear-gradient(#0000 0 26px,#000 40px 50px);animation:fall .5s linear infinite}
+[data-wx=snow] #fall{display:block;opacity:.75;background:radial-gradient(3px 3px at 30px 40px,#fff,#0000),radial-gradient(2px 2px at 110px 90px,#fff,#0000),radial-gradient(3px 3px at 170px 20px,#fff,#0000),radial-gradient(2px 2px at 70px 160px,#fff,#0000);background-size:200px 200px;animation:snow 9s linear infinite}
+#bank{position:relative;height:210px;margin-top:-10px;z-index:-1}
+#bank svg{position:absolute;bottom:calc(var(--lv,20px) - 34px);left:0;width:100%;height:130px}
+#bank i{position:absolute;left:0;width:calc(100% + 240px);height:24px;bottom:calc(var(--lv,20px) - 1px);animation:flow 9s linear infinite}
+#bank b{position:absolute;inset:auto 0 0;height:var(--lv,20px);background:linear-gradient(#1b8199,#0a3a45)}
+#bank .w1{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' preserveAspectRatio='none'%3E%3Cpath d='M0 12C40 0 80 0 120 12S200 24 240 12V24H0Z' fill='%232f9ab1' fill-opacity='.55'/%3E%3C/svg%3E");bottom:calc(var(--lv,20px) + 7px);animation-duration:16s;animation-direction:reverse}#bank .w2{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' preserveAspectRatio='none'%3E%3Cpath d='M0 12C40 0 80 0 120 12S200 24 240 12V24H0Z' fill='%231b8199' fill-opacity='1'/%3E%3C/svg%3E")}
+@keyframes flow{to{transform:translateX(-240px)}}@keyframes drift{from{transform:translateX(-380px)}to{transform:translateX(100vw)}}
+@keyframes fall{to{transform:translateY(50px)}}@keyframes snow{to{transform:translateY(200px)}}@keyframes rise{from{transform:translateY(100%)}}
+#lang{background:none;border:1px solid #ffffff80;border-radius:6px;min-height:44px;padding:4px 14px;font-weight:600;cursor:pointer}
+#act nav{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}#act nav a{flex:none;min-height:44px;display:flex;align-items:center;padding:4px 14px;border-radius:22px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600;font-size:16px}
+.nowrow{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-block:6px 22px;margin-bottom:20px;border-bottom:1px solid #ffffff40}
+#clock{font-size:clamp(32px,9.6vw,64px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}#clock small{font-size:.42em;font-weight:600;margin-left:.15em}
+.nowrow p{font-size:16px;color:#e3f1f3;margin-top:6px}.nowrow>div:last-child{text-align:right}
+#temp{display:flex;align-items:center;justify-content:flex-end;gap:10px;font-size:clamp(32px,9.6vw,64px);line-height:1;font-weight:700}#temp svg{width:.95em;height:.95em}
+
+#hero a{color:#9fe3f0}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding-block:12px 4px;font-size:15px;color:#d6e8eb}
+.top b{color:#fff;font-size:17px}
+.pick{display:flex;align-items:center;gap:12px;padding-block:8px 4px;font-weight:600}.pick label{flex:none}.pick select{flex:0 1 340px;min-width:0;min-height:48px;padding:6px 12px;border:1px solid #ffffff90;border-radius:8px;background:#0b2540;color:#fff;font-size:18px;font-weight:600}
+[hidden]{display:none!important}.top{align-items:center}.top .tools{flex:none}
+#county .cols2{display:grid;gap:36px;margin-top:20px}@media(min-width:860px){#county .cols2{grid-template-columns:1fr 1fr;gap:56px}}
+.rows{margin-top:10px}.rows button{display:grid;width:100%;grid-template-columns:1fr auto;gap:2px 14px;padding:11px 0;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rows b{font-weight:600}.rows .r{text-align:right;font-weight:600}.rows small{font-size:15px;color:var(--soft)}.rows small.r{font-weight:400}
+#cwx button{grid-template-columns:34px 1fr auto;align-items:center;gap:2px 12px}#cwx svg{width:32px;height:32px;grid-row:span 2}
+.hg{display:grid;gap:22px}
+#head{font-size:clamp(32px,7.4vw,52px);line-height:1.05;font-weight:700;text-wrap:balance}
+#sub{margin-top:12px;font-size:18px;max-width:54ch;display:grid;gap:4px}
+#staffs{display:grid;grid-template-columns:62px repeat(var(--n,4),minmax(0,1fr));gap:0 8px}
+#staffs .ax{position:relative;font-size:13px;color:#d6e8eb}
+#staffs .ax span{position:absolute;left:0;transform:translateY(50%);line-height:1}
+.st{text-align:center;font-size:14px;line-height:1.2;color:#d6e8eb}
+.tube{position:relative;height:clamp(190px,46vw,270px);background:#04202acc;border-radius:4px;overflow:hidden;margin-bottom:8px}
+.tube i{position:absolute;left:0;width:9px;height:20%}
+.tube .fill{position:absolute;inset:auto 0 0 9px;background:linear-gradient(#5cc3d6,#1d7f95);animation:rise 1.4s cubic-bezier(.2,.8,.2,1)}
+.tube .fill::before{content:"";position:absolute;left:0;bottom:calc(100% - 1px);width:calc(100% + 60px);height:6px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' preserveAspectRatio='none'%3E%3Cpath d='M0 12C40 0 80 0 120 12S200 24 240 12V24H0Z' fill='%235cc3d6' fill-opacity='1'/%3E%3C/svg%3E") 0 0/60px 6px;animation:lap 2.6s linear infinite}
+@keyframes lap{to{transform:translateX(-60px)}}
+.tube .pk{position:absolute;left:9px;right:0;border-top:3px dashed #fff}
+.st b{display:block;font-size:clamp(20px,5.4vw,30px);line-height:1.1;color:#fff;font-weight:700}
+.st em{font-style:normal;display:block;color:#fff;margin-top:3px}
+.key{font-size:14px;color:#d6e8eb;margin-top:10px}
+@media(min-width:860px){.hg{grid-template-columns:1fr 1fr;gap:48px;align-items:center}}
+</style>
+<div id="example" hidden><div class="w">Example only, not live. Saved about noon on Tue, Dec 29. Live levels load once this file is on a website.</div></div>
+<header id="hero"><div id="stars"></div><div class="meteor"></div><svg class="cl" viewBox="0 0 260 90"><path d="M40 86a30 30 0 0 1 4-60 48 48 0 0 1 90-6 36 36 0 0 1 56 18 25 25 0 0 1 20 48Z"/></svg><svg class="cl" viewBox="0 0 260 90"><path d="M40 86a30 30 0 0 1 4-60 48 48 0 0 1 90-6 36 36 0 0 1 56 18 25 25 0 0 1 20 48Z"/></svg><div id="fall"></div>
+<div class="w">
+ <div class="top"><b>MorrisCounty<wbr>Flood&amp;Weather</b><span class="tools"><button id="look" type="button">Day view</button><button id="lang" type="button">Español</button></span></div>
+ <div class="pick"><label for="town">Showing</label><select id="town"></select></div>
+ <div class="nowrow"><div><div id="clock">--:--</div><p id="date"></p></div><div><div id="temp"></div><p id="cond">Loading weather</p></div></div>
+ <div class="hg">
+  <div><h1 id="head">Checking the rivers</h1><div id="sub"><p>If this message stays, live data couldn't load. That doesn't mean there is no risk.</p></div></div>
+  <div><div id="staffs"></div><p class="key" id="key">Water shows the level now. The dashed line is the highest level still forecast.</p><p class="key" id="asof">Loading</p></div>
+ </div>
+</div><div id="bank" aria-hidden="true"><div id="orb"><svg viewBox="-110 -80 220 160"><defs><radialGradient id="pg" cx=".32" cy=".28" r=".85"><stop stop-color="#ffd9f4"/><stop offset=".3" stop-color="#ff6fcf"/><stop offset=".7" stop-color="#5a3fe0"/><stop offset="1" stop-color="#1a1266"/></radialGradient></defs><g transform="rotate(-18)" fill="none" stroke-width="8"><path d="M-98 0A98 24 0 0 1 98 0" stroke="#4c8dff"/><circle r="56" fill="url(#pg)"/><path d="M-54 -14Q0 6 54 -14M-50 26Q0 44 50 26" stroke="#ffb8ec" stroke-width="4" opacity=".35"/><path d="M-98 0A98 24 0 0 0 98 0" stroke="#8df3ff"/></g></svg></div><svg viewBox="0 0 1200 130" preserveAspectRatio="xMidYMax slice"><path d="M0 130V70Q180 20 380 62T760 48T1200 66V130Z" fill="#0a3440" opacity=".55"/><path id="trees" fill="#06232c"/></svg><i class="w1"></i><i class="w2"></i><b></b></div></header>
+
+<style>
+#house{border:0;background:var(--panel);padding-block:24px}
+#house .verdict{background:var(--bg)}
+#house h2{font-size:22px;margin-bottom:12px}
+.acts{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:6px}
+.past{margin-top:14px}.past li{display:grid;grid-template-columns:1fr auto;gap:12px;padding-block:8px;border-top:1px solid var(--line)}.past li b{text-align:right}
+</style>
+<section id="house" hidden><div class="w"></div></section>
+<style>
+#act{background:light-dark(#fff1f0,#331517);border:0}
+#act .w{display:grid;gap:14px}
+.calls{display:flex;flex-wrap:wrap;gap:10px}
+.calls a{display:flex;align-items:center;min-height:46px;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);text-decoration:none;color:var(--ink);font-weight:600}
+#act{padding-block:20px}
+#warn details{border-top:1px solid var(--line);padding-block:10px}
+#warn summary{cursor:pointer;font-weight:600;min-height:32px}
+#warn pre{white-space:pre-wrap;font:inherit;font-size:16px;margin:10px 0 0;max-width:70ch}
+</style>
+<section id="act"><div class="w">
+ <nav aria-label="Sections"><a href="#county">All rivers</a><a href="#wayin" data-lp>Ways in</a><a href="#check">My address</a><a href="#mapbox">Flood map</a><a href="#wxs">Weather</a><a href="#rivers">Rivers</a><a href="#roads">Roads</a></nav>
+ <p><strong>Never drive through floodwater or around a barricade.</strong> This page is unofficial. Orders from police, your town and the Weather Service come first.</p>
+ <div class="calls"><a href="tel:911">911 Life in danger</a><a href="tel:+19736945533" data-lp>973-694-5533 Lincoln Park Police</a><a href="https://getrave.com/login/lincolnpark" data-lp>Get borough alerts</a><a href="https://www.morriscountynj.gov/Departments/Emergency-Management/Sign-Up-for-Emergency-Alerts">Get county alerts</a><a href="https://www.511nj.org/">511NJ road closures</a></div>
+ <div id="warn"><p>Loading official warnings.</p></div>
+</div></section>
+
+<section id="county"><div class="w">
+ <h2>Around Morris County</h2>
+ <p class="lead" id="cosay"></p>
+ <div class="cols2">
+  <div><h3>Every river gauge</h3><p class="small">Tap one for its chart, forecast and past floods.</p><div id="crv" class="rows"></div></div>
+  <div><h3>Weather from the hills to the valley</h3><p class="small">High and low, with the best chance of rain or snow over about the next 24 hours.</p><div id="cwx" class="rows"><p>Loading weather.</p></div></div>
+ </div>
+</div></section>
+
+<style>
+#wxs .scroll{overflow-x:auto;margin-top:18px;padding-bottom:8px;scrollbar-width:thin}
+#hrs{position:relative;display:flex;width:max-content}
+#hrs li{width:64px;text-align:center;font-size:15px;color:var(--soft)}
+#hrs li>svg{display:block;width:32px;height:32px;margin:6px auto 0}
+#hrs .tt{height:84px;position:relative}#hrs .tt b{position:absolute;left:0;right:0;transform:translateY(50%);margin-bottom:20px;color:var(--ink);font-size:18px}
+#hrs>svg{position:absolute;left:0;top:64px;pointer-events:none}
+#hrs .pp{font-weight:600;color:var(--river);min-height:23px}
+#days{margin-top:24px}
+#days li{display:grid;grid-template-columns:minmax(100px,1.1fr) 34px 42px 32px minmax(40px,3fr) 34px;gap:8px;align-items:center;padding-block:9px;border-top:1px solid var(--line)}
+#days svg{width:30px;height:30px;display:block}#days .pp{color:var(--river);font-weight:600;font-size:15px}
+#days .rg{height:8px;border-radius:4px;background:var(--panel);position:relative}#days .rg i{position:absolute;inset:0;border-radius:4px;background:linear-gradient(90deg,#4bb3dc,#f2a63c)}
+#days b{text-align:right}#days span.lo{text-align:right;color:var(--soft)}
+#wxnote{margin-top:12px;font-weight:600;max-width:62ch}
+</style>
+<section id="wxs"><div class="w">
+ <h2 id="wxh">Weather</h2>
+ <p class="small" id="wxp" style="margin-top:4px"></p>
+ <p class="lead" id="wxl">Loading weather.</p>
+ <p id="wxnote"></p>
+ <div class="scroll" tabindex="0" aria-label="Next 24 hours"><ul id="hrs"></ul></div>
+ <ul id="days"></ul>
+ <h3 style="margin-top:32px">Radar</h3>
+ <p class="small" id="rsay">Rain and snow over the past 50 minutes.</p>
+ <div id="radar" class="mapx"></div>
+ <button class="link" id="rplay" type="button">Pause</button>
+</div></section>
+
+<style>
+#check form{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+#check input{flex:1 1 240px;min-height:48px;padding:8px 14px;border:1px solid var(--soft);border-radius:6px;background:var(--bg);font-size:17px}
+a[href^="tel"],.nb{white-space:nowrap}
+.link{background:none;border:0;padding:10px 0;color:var(--river);text-decoration:underline;cursor:pointer;min-height:44px}
+#ans{margin-top:18px;display:grid;gap:14px}
+#ans:empty{display:none}
+.verdict{border-radius:8px;padding:18px;background:var(--panel);border-top:8px solid var(--c)}
+.verdict h3{font-size:clamp(22px,4.6vw,28px);line-height:1.15}
+.verdict p{margin-top:8px;max-width:64ch}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 24px}
+.facts b{display:block;font-size:20px}
+.leaflet-container{font:15px Barlow,sans-serif!important}
+.mapx{height:min(68vh,520px);min-height:360px;margin-top:14px;background:var(--panel);border-radius:8px;z-index:0}#radar{height:380px;min-height:0}#tl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;margin-top:12px}#tl strong{grid-column:1/-1;font-size:20px}#tl input{width:100%;height:44px;accent-color:var(--river)}
+.water{filter:hue-rotate(-42deg) saturate(2.6) contrast(1.15)}
+#lvl{display:grid;gap:6px;margin-top:12px}
+#lvl input{width:100%;height:44px;accent-color:var(--river)}
+#lvl select{min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+</style>
+<section id="check"><div class="w">
+ <h2>Will it reach my address?</h2>
+ <p class="lead">Compares one address with the government's flood maps at up to 16 river levels, then with the river now and its forecast peak.</p>
+ <form id="af"><input id="addr" type="text" autocomplete="street-address" placeholder="Street address and town" aria-label="Street address"><button class="btn">Check</button></form>
+ <button class="link" id="here" type="button">Use my location</button>
+ <div id="ans" aria-live="polite"></div>
+ <p class="small">Your address goes to the state's address lookup, and its location to NOAA, USGS and FEMA. It's saved only on this phone or computer, and only if you tap Save.</p>
+ <h3 style="margin-top:32px" id="mapbox">Flood map</h3>
+ <p class="small" id="mapsay">Tap any spot to check it.</p>
+ <div class="tabs" id="mt"><button data-m="now" aria-pressed="true">Now</button><button data-m="time" aria-pressed="false">Next 3 days</button><button data-m="pick" aria-pressed="false">Pick a level</button></div>
+ <div id="tl" hidden><strong id="tt"></strong><button class="btn" id="tp" type="button">Play</button><input type="range" id="tr" min="0" max="60" step="1" value="0" aria-label="Hours from now"></div>
+ <div id="lvl" hidden><label>River gauge <select id="lg"></select></label><label for="lr" id="lt"></label><input type="range" id="lr" min="0" max="15" step="1" value="4"></div>
+ <div id="map" class="mapx"></div>
+ <p class="small" style="margin-top:8px">These are computer models of river flooding. They cover parts of the Passaic, Pompton and Pequannock rivers only, and leave out small brooks, storm drains, sump failures and ice jams.</p>
+</div></section>
+
+<style>
+#wayin form{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#wayin input,#wayin select{flex:1 1 240px;min-height:48px;padding:8px 14px;border:1px solid var(--soft);border-radius:6px;background:var(--bg);font-size:17px}
+#rans{margin-top:18px;display:grid;gap:16px}#rans:empty{display:none}
+#rans ol{margin:0;padding-left:26px}#rans ol li{padding-block:7px}
+#rans ol small{color:var(--soft);font-size:15px}
+.go{display:flex;flex-wrap:wrap;gap:10px}.go a{display:inline-flex;align-items:center;text-decoration:none}
+.go .alt{background:none;border:2px solid var(--river);color:var(--river)}
+</style>
+<section id="wayin" data-area="lp"><div class="w">
+ <h2>Ways into Lincoln Park</h2>
+ <p class="lead">Finds a route around roads that are under water on NOAA's flood map, or that the Weather Service lists as closed at today's river level. Roads expected to flood in the next 12 hours count as closed.</p>
+ <p style="margin-top:12px;max-width:62ch"><strong>This page can't see barricades or live closures.</strong> Call police at 973-694-5533 before you go. If you meet water, turn around.</p>
+ <h3 style="margin-top:22px">Coming from</h3>
+ <div class="tabs" id="pre"><button type="button" data-p="0">Montville, I-287</button><button type="button" data-p="1">Wayne</button><button type="button" data-p="2">Pompton Plains</button><button type="button" data-p="3">Fairfield</button></div>
+ <form id="rf"><input id="ro" type="text" placeholder="Or a New Jersey address" aria-label="Starting address"><select id="rd" aria-label="Going to"></select><button class="btn">Find a way in</button></form>
+ <button class="link" id="rhere" type="button">Start from my location</button>
+ <div id="rans" aria-live="polite"></div>
+ <div id="rmap" class="mapx"></div>
+ <div class="acts"><button class="link" id="shut" type="button">Mark a closed road</button><button class="link" id="unshut" type="button" hidden>Clear my closed roads</button></div>
+ <p class="small" id="shutsay">Heard that a road is closed? Mark it, and routes will go around it. Marks stay on this device for 12 hours.</p>
+</div></section>
+
+<style>
+#next li{display:grid;grid-template-columns:128px 1fr;gap:14px;padding-block:12px;border-top:1px solid var(--line)}
+#next li:first-child{border-top:0}
+#next time{font-weight:600}
+</style>
+<section id="ahead"><div class="w">
+ <h2>What happens next</h2>
+ <p class="lead" id="nextlead">Times are read between the Weather Service's six-hour forecast steps, so treat them as approximate.</p>
+ <ul id="next" style="margin-top:14px"></ul>
+</div></section>
+
+<style>
+#rivers svg{display:block;width:100%;height:330px;margin-top:14px;touch-action:pan-y}
+#read{min-height:26px;font-weight:600;margin-top:12px}
+.two{display:grid;gap:32px;margin-top:28px}
+@media(min-width:860px){.two{grid-template-columns:1fr 1fr;gap:56px}}
+#crests li{display:grid;grid-template-columns:34px 1fr 66px;gap:10px;align-items:center;padding-block:5px}
+#crests .bar{position:relative;height:30px;background:var(--panel);border-radius:3px;overflow:hidden}
+#crests .bar i{position:absolute;inset:0 auto 0 0;background:light-dark(#a9cbd1,#2c5963)}
+#crests .bar span{position:absolute;inset:0 8px;line-height:30px;font-size:15px;white-space:nowrap}
+#crests .me .bar i{background:var(--c)}#crests .me{font-weight:700}
+#crests .me .bar span{color:#fff;text-shadow:0 0 3px #0009}
+#skill{border-collapse:collapse;width:100%;margin-top:10px}#skill td,#skill th{padding:9px 4px;border-top:1px solid var(--line);text-align:left;font-size:16px}
+#skill th{font-weight:600}
+</style>
+<section id="rivers"><div class="w">
+ <h2>River levels and forecast</h2>
+ <div class="tabs" id="gt"></div>
+ <p id="read"></p>
+ <svg id="ch" role="img" aria-label="River level chart"></svg>
+ <p class="small" id="chnote"></p>
+ <div class="two">
+  <div><h3 id="crh">Against past floods</h3><p class="small" id="crs"></p><ul id="crests" style="margin-top:12px"></ul></div>
+  <div><h3>How far to trust the forecast</h3>
+   <p class="small" style="margin-top:4px">Checked against what the rivers did, December 24 to 29, 2026. One flood is a small sample.</p>
+   <table id="skill"><thead><tr><th>Gauge</th><th>Next 24 hours</th><th>24 to 48 hours</th></tr></thead><tbody></tbody></table>
+   <p style="margin-top:12px">Pompton forecasts ran low: the river came in higher than forecast, once by 2.3 ft. Passaic forecasts were much closer.</p></div>
+ </div>
+</div></section>
+
+<style>
+#road li{display:grid;grid-template-columns:104px 1fr;gap:14px;padding-block:14px;border-top:1px solid var(--line)}
+#road li>div:first-child{font-weight:700}
+#road li small{display:block;font-weight:500;font-size:14px;color:var(--soft)}
+#road h3{margin-top:26px;display:flex;align-items:center}
+#road ul{margin-top:8px}
+</style>
+<section id="roads"><div class="w">
+ <h2>Roads and areas that flood</h2>
+ <p class="lead">What the Weather Service says floods at each river level, in its own words. These are not confirmed closures. Call local police or check 511NJ before you go.</p>
+ <div class="tabs" id="rt"><button data-r="lp" id="rtown" aria-pressed="false">My town</button><button data-r="all" aria-pressed="true">County and nearby</button></div>
+ <div id="road"></div>
+</div></section>
+
+<style>
+#up h3{margin-top:24px}
+#up li{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding-block:11px;border-top:1px solid var(--line)}
+#up li b{font-weight:600}#up li .r{text-align:right;font-weight:600}
+#up li small{font-size:15px;color:var(--soft)}#up li small.r{font-weight:400}
+.cols{display:grid;gap:0 48px}@media(min-width:860px){.cols{grid-template-columns:1fr 1fr 1fr}}
+#rainbars{display:grid;gap:8px;margin-top:16px}
+#rainbars li{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center}
+#rainbars .t{height:32px;background:var(--panel);border-radius:3px;position:relative}
+#rainbars .t i{position:absolute;inset:0 auto 0 0;background:var(--river);border-radius:3px}
+#rainbars .t span{position:absolute;left:10px;line-height:32px;font-size:15px;font-weight:600}
+</style>
+<section id="water"><div class="w">
+ <h2 id="wath">Water still on its way</h2>
+ <p class="lead" id="uplead">Rivers upstream drain past Lincoln Park. When they fall, relief follows here later.</p>
+ <div id="up" class="cols"></div>
+ <h3 style="margin-top:36px">Rain over the county, next 7 days</h3>
+ <p class="small" id="rainsay"></p>
+ <ul id="rainbars"></ul>
+</div></section>
+
+<style>
+#cams{display:grid;gap:18px;margin-top:16px}@media(min-width:760px){#cams{grid-template-columns:1fr 1fr}}
+#cams img{width:100%;display:block;aspect-ratio:16/10;object-fit:cover;background:var(--panel);border-radius:6px}
+#cams figure{margin:0}#cams figcaption{margin-top:6px;font-size:15px}
+</style>
+<section id="see"><div class="w">
+ <h2>River cameras</h2>
+ <p class="lead">One photo about every hour from USGS. Not live video.</p>
+ <div id="cams"></div>
+</div></section>
+
+<style>
+#src li{display:grid;grid-template-columns:1fr auto;gap:12px;padding-block:9px;border-top:1px solid var(--line)}
+footer{background:var(--deep);color:#d5e6e8;padding-block:32px}footer a{color:#9fe3f0}footer p+p{margin-top:10px}
+</style>
+<section id="about"><div class="w">
+ <h2>Is this data current?</h2>
+ <p class="lead">The page rechecks every 10 minutes while it's open. A source that fails is marked here, and its last values keep their old times.</p>
+ <ul id="src" style="margin-top:14px"></ul>
+ <p class="small" style="margin-top:16px">Keep it handy: open your browser's share or menu button and choose Add to Home Screen. If your signal drops, it shows the last levels it loaded, with their times.</p>
+</div></section>
+<footer><div class="w">
+ <p>Unofficial and made by a resident. Not run by Morris County, any town, NOAA or USGS. River readings are provisional and can be corrected later.</p>
+ <p>Routes use OpenStreetMap data and the FOSSGIS Valhalla server. Radar images come from the Weather Service through Iowa State University.</p>
+ <p>Inspired by Bobby Duncan's <a href="https://bobbybdunk-code.github.io/lincoln-park-flood/">Lincoln Park Flood Dashboard</a>, which also has neighbors' street reports.</p>
+ <p>More: <a href="https://water.noaa.gov/gauges/sign4">NOAA river forecasts</a>, <a href="https://lincolnpark.org/244/Flood-Gauge-Sites">Lincoln Park flood information</a>, <a href="https://www.morriscountynj.gov/Departments/Emergency-Management/Sign-Up-for-Emergency-Alerts">Morris County alerts</a>, <a href="https://msc.fema.gov/portal/search">FEMA flood maps</a>.</p>
+</div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i),H=36e5,TZ='America/New_York';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let es=false;try{es=localStorage.lpfwLang==='es'}catch{}
+const F=(t,o)=>new Intl.DateTimeFormat(es?'es-US':'en-US',{timeZone:TZ,...o}).format(t).replace(/\s?([ap])\.\s?m\./i,(m,a)=>' '+a.toUpperCase()+'M');
+const RANK=['none','action','minor','moderate','major'],WORD={none:'No flooding',action:'Near flood stage',minor:'Minor flooding',moderate:'Moderate flooding',major:'Major flooding'};
+// st = official action, minor, moderate, major stages (feet). zero = gauge zero in feet above sea level (NAVD88). Both are replaced by NOAA's live values when they load.
+// miss = the 80th-percentile forecast miss in this flood for days 1, 2 and 3; avg = the average miss for days 1 and 2.
+const G={
+ PPPN4:{r:'Pompton',at:'Pompton Plains',usgs:'01388500',st:[13,16,18,19],zero:159.07,miss:[1.22,1.35,1.35],avg:[.71,.91]},
+ PINN4:{r:'Passaic',at:'Pine Brook',usgs:'01381900',st:[18,19,20,21],zero:148.3,miss:[.31,.32,.52],avg:[.19,.23]},
+ SIGN4:{r:'Passaic',at:'Singac',usgs:'01389010',st:[7,8.5,10,12],zero:155.02,miss:[.3,.52,.52],avg:[.17,.33]},
+ LTFN4:{r:'Passaic',at:'Little Falls',usgs:'01389500',st:[6.5,7,8,9],zero:119.04,miss:[.16,.36,.36],avg:[.14,.21]},
+ CAMN4:{r:'Passaic',at:'Chatham',usgs:'01379500',st:[5.5,6,8,10],zero:192.549},
+ MILN4:{r:'Passaic',at:'Millington',usgs:'01379000',st:[7,8,9,9.8],zero:214.701},
+ BOTN4:{r:'Rockaway',at:'Boonton above the dam',usgs:'01380450',st:[3.5,4.5,6,7]},
+ BONN4:{r:'Rockaway',at:'Boonton below the dam',usgs:'01381000',st:[4.5,5,7,8]},
+ WHIN4:{r:'Whippany',at:'Morristown',usgs:'01381500',st:[5,6,7,8],nf:1},
+ PNBN4:{r:'Whippany',at:'Pine Brook',usgs:'01381800',st:[8,9,Infinity,Infinity],nf:1},
+ MCPN4:{r:'Pequannock',at:'Macopin',usgs:'01382500',st:[5,5.5,6.5,7.5],zero:548.5},
+ PTVN4:{r:'Black',at:'Pottersville',usgs:'01399500',st:[3.5,4.5,Infinity,Infinity],nf:1},
+ HBRN4:{r:'Raritan',at:'High Bridge',usgs:'01396500',st:[9,10,12,14],nf:1}};
+// nf = the Weather Service makes no forecast here. Infinity = it sets no such level here.
+const POS={PPPN4:[40.9697,-74.2819],PINN4:[40.8625,-74.3217],SIGN4:[40.8944,-74.2661],LTFN4:[40.8847,-74.2261],CAMN4:[40.7261,-74.3897],MILN4:[40.68,-74.5289],BOTN4:[40.9075,-74.4192],BONN4:[40.8969,-74.3947],WHIN4:[40.8072,-74.4561],PNBN4:[40.845,-74.3475],MCPN4:[41.0183,-74.4011],PTVN4:[40.7275,-74.7306],HBRN4:[40.6778,-74.8792]};
+const IDS=Object.keys(G),CID=IDS.filter(i=>i!=='LTFN4');
+// Town: center (US Census), the gauges on rivers that touch or drain it, and the words that name it in Weather Service statements
+const R1=['BOTN4','BONN4'],T={
+ 'Boonton Town':[40.9066,-74.4008,R1,/Boonton/],'Boonton Township':[40.9313,-74.4249,['BOTN4'],/Boonton/],'Butler':[40.9978,-74.347,['MCPN4'],/Butler/],
+ 'Chatham Borough':[40.7407,-74.3845,['CAMN4','MILN4'],/Chatham/],'Chatham Township':[40.7283,-74.4275,['CAMN4','MILN4'],/Chatham/],'Chester Borough':[40.7906,-74.6901,['PTVN4'],/Chester/],'Chester Township':[40.7768,-74.6865,['PTVN4'],/Chester/],
+ 'Denville':[40.8885,-74.4884,['BOTN4'],/Denville/],'Dover':[40.8856,-74.5592,['BOTN4'],/Dover/],'East Hanover':[40.8179,-74.3621,['PINN4','PNBN4','CAMN4'],/East Hanover/],'Florham Park':[40.776,-74.3943,['CAMN4','PINN4'],/Florham/],
+ 'Hanover':[40.82,-74.428,['WHIN4','PNBN4'],/(^|[^t] )Hanover|Whippany(?! River)/],'Harding':[40.741,-74.4968,['MILN4'],/Harding/],'Jefferson':[41.0044,-74.5398,['BOTN4'],/Jefferson T/],'Kinnelon':[40.982,-74.3859,['MCPN4'],/Kinnelon/],
+ 'Lincoln Park':[40.9238,-74.3042,['PPPN4','PINN4','SIGN4','LTFN4'],/Lincoln Park/i],'Long Hill':[40.6829,-74.4916,['MILN4','CAMN4'],/Long Hill|Millington|Stirling|Gillette/],'Madison':[40.758,-74.4178,['CAMN4'],/Madison(?! S)/],
+ 'Mendham Borough':[40.7673,-74.5978,[],/Mendham/],'Mendham Township':[40.8002,-74.5685,['WHIN4'],/Mendham/],'Mine Hill':[40.8783,-74.6011,['BOTN4'],/Mine Hill/],'Montville':[40.9128,-74.3589,['BONN4','PINN4','SIGN4'],/Montville/],
+ 'Morris Plains':[40.8385,-74.4741,['WHIN4'],/Morris Plains/],'Morris Township':[40.7961,-74.4938,['WHIN4'],/Morris Township/],'Morristown':[40.7966,-74.4773,['WHIN4'],/Morristown(?! Road)/],'Mount Arlington':[40.9208,-74.6408,[],/Mount Arlington/],
+ 'Mount Olive':[40.8656,-74.7419,['HBRN4'],/Mount Olive/],'Mountain Lakes':[40.8868,-74.4417,['BOTN4'],/Mountain Lakes/],'Netcong':[40.8992,-74.7008,[],/Netcong/],'Parsippany':[40.8596,-74.4233,['BONN4','PINN4','PNBN4'],/Parsippany/],
+ 'Pequannock':[40.9631,-74.3053,['PPPN4','MCPN4','SIGN4'],/Pequannock(?! River)|Pompton Plains/],'Randolph':[40.8416,-74.5785,['BOTN4'],/Randolph/],'Riverdale':[40.9961,-74.3148,['MCPN4','PPPN4'],/Riverdale/],'Rockaway Borough':[40.8959,-74.5173,['BOTN4'],/Rockaway(?! River)/],
+ 'Rockaway Township':[40.959,-74.4989,['BOTN4'],/Rockaway(?! River)/],'Roxbury':[40.8885,-74.6512,['PTVN4'],/Roxbury/],'Victory Gardens':[40.8761,-74.5435,['BOTN4'],/Victory Gardens/],'Washington Township (Long Valley)':[40.7847,-74.7975,['HBRN4'],/Long Valley/],'Wharton':[40.8971,-74.5745,['BOTN4'],/Wharton/]};
+// Weather comparison: name, Weather Service grid square, town
+const SIX=[['Jefferson','64,129','Jefferson'],['Mount Olive','58,122','Mount Olive'],['Long Valley','57,118','Washington Township (Long Valley)'],['Morristown','68,120','Morristown'],['Lincoln Park','73,127','Lincoln Park'],['Long Hill','68,115','Long Hill']];
+let town='';try{if(T[localStorage.lpfwTown])town=localStorage.lpfwTown}catch{}
+const own=()=>town?T[town][2]:CID,area=()=>own().length?own():CID,spotOf=()=>T[town||'Morristown'];
+const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
+const UP=[
+ ['Feeds the Pompton River',[['MAWN4','01387500','Ramapo River, Mahwah'],['PPTN4','01388000','Ramapo below Pompton Lakes Dam'],['MCPN4','01382500','Pequannock River, Macopin'],['WNQN4','01387000','Wanaque River below the reservoir']]],
+ ['Feeds the Passaic River',[['CAMN4','01379500','Passaic River, Chatham'],['BONN4','01381000','Rockaway River below Boonton'],['PNBN4','01381800','Whippany River, Pine Brook']]],
+ ['In and beside town',[['','01388910','Pompton River, Mountain View'],['LNPN4','01388700','Beaver Dam Brook'],['BETN4','01389492','Passaic above Beatties Dam']]]];
+const RAIN='405529074180901';
+const NOAA='https://api.water.noaa.gov/nwps/v1',USGS='https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items',NWS='https://api.weather.gov',ARC='https://mapservices.weather.noaa.gov',FIM=ARC+'/static/rest/services/NWS_FIM/FIM_';
+let S={g:{},ok:{}},sample=false;
+const clock=()=>sample?S.at:Date.now();
+const num=v=>Number.isFinite(+v)&&+v>-900;
+
+// Words for times
+const hm=t=>F(t,{hour:'numeric',minute:'2-digit'}).replace(':00','');
+const dayKey=t=>F(t,{year:'numeric',month:'2-digit',day:'2-digit'});
+const day=t=>dayKey(t)===dayKey(clock())?(+F(t,{hour:'numeric',hourCycle:'h23'})>=18?'tonight':'today'):F(t,{weekday:'short'});
+const hour=t=>F(Math.round(t/H)*H,{hour:'numeric'})+' '+day(Math.round(t/H)*H);
+const ago=t=>{const m=Math.max(0,Math.round((clock()-t)/6e4));return m<90?m+' min ago':m<2880?Math.round(m/60)+' hours ago':Math.round(m/1440)+' days ago'};
+const ft=v=>v.toFixed(1)+' ft';
+
+// ---------- Loading ----------
+async function get(url,ms=20000){
+ for(let i=0;;i++){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(j.error)throw Error('service error');return j}
+  catch(e){if(i)throw e;await new Promise(r=>setTimeout(r,1200))}finally{clearTimeout(t)}
+ }
+}
+async function source(name,fn){try{await fn();S.ok[name]={ok:true,at:Date.now()}}catch(e){S.ok[name]={ok:false,at:S.ok[name]?.good||0};console.warn(name,e)}if(S.ok[name].ok)S.ok[name].good=Date.now()}
+async function readings(sites,codes,hours){
+ const now=Date.now(),z=t=>new Date(t).toISOString().slice(0,19)+'Z',out={};
+ const j=await get(`${USGS}?f=json&monitoring_location_id=${sites.map(s=>'USGS-'+s).join(',')}&parameter_code=${codes}&time=${z(now-hours*H)}/${z(now+H)}&properties=monitoring_location_id,parameter_code,time,value&skipGeometry=true&limit=10000`);
+ for(const f of j.features||[]){const p=f.properties;if(p.value!==null&&num(p.value))(out[p.monitoring_location_id.slice(5)+' '+p.parameter_code]??=[]).push([Date.parse(p.time),+p.value])}
+ for(const k in out)out[k].sort((a,b)=>a[0]-b[0]);
+ return out;
+}
+// Weather for the chosen town, from the nearer of the two airports that report
+async function loadWx(){
+ const me=town,p=spotOf(),near=Math.hypot(p[0]-40.876,(p[1]+74.283)*.76)<Math.hypot(p[0]-40.79,(p[1]+74.42)*.76)?['KCDW','KMMU']:['KMMU','KCDW'],v=x=>x?.value==null?null:x.value,c=x=>x==null?null:Math.round(x*9/5+32),m=x=>x==null?null:Math.round(x/1.609);
+ const ob=async()=>{for(const s of near){try{const q=(await get(`${NWS}/stations/${s}/observations/latest`)).properties;if(v(q.temperature)!=null&&Date.now()-Date.parse(q.timestamp)<2.5*H)return[q,s]}catch{}}throw Error('no reading')};
+ const pt=await get(`${NWS}/points/${p[0]},${p[1]}`),q=pt.properties,[o,h,d]=await Promise.allSettled([ob(),get(q.forecastHourly),get(q.forecast)]),w=S.wx?.tw===me?{...S.wx}:{};
+ if(me!==town)return;w.tw=me;
+ if(o.status==='fulfilled'){const[p,s]=o.value;w.now={t:Date.parse(p.timestamp),f:c(v(p.temperature)),feel:c(v(p.windChill)??v(p.heatIndex)),wind:m(v(p.windSpeed)),dir:v(p.windDirection),gust:m(v(p.windGust)),x:p.textDescription||'',k:kind(p.icon),at:s==='KCDW'?'Caldwell':'Morristown'}}
+ if(h.status==='fulfilled')w.h=h.value.properties.periods.slice(0,48).map(p=>[Date.parse(p.startTime),p.temperature,p.probabilityOfPrecipitation?.value||0,kind(p.icon),p.isDaytime?1:0,p.shortForecast]);
+ if(d.status==='fulfilled')w.d=d.value.properties.periods.map(p=>[Date.parse(p.startTime),p.temperature,p.probabilityOfPrecipitation?.value||0,kind(p.icon),p.isDaytime?1:0]);
+ if(q.astronomicalData)w.sun=[Date.parse(q.astronomicalData.sunrise),Date.parse(q.astronomicalData.sunset)];
+ if(!w.now&&!w.h&&!w.d)throw Error('nothing loaded');S.wx=w;if([o,h,d].some(x=>x.status==='rejected'))throw Error('part missing');
+}
+async function load(){
+ const jobs=[
+  source('River readings (USGS)',async()=>{
+   const r={},parts=await Promise.allSettled([0,4,8,12].map(k=>readings(IDS.slice(k,k+4).map(i=>G[i].usgs),'00065',168)));let n=0;for(const p of parts)if(p.status==='fulfilled')Object.assign(r,p.value);
+   for(const i of IDS){const a=(r[G[i].usgs+' 00065']||[]).filter(p=>p[1]>-5&&p[1]<60);if(a.length){(S.g[i]??={}).obs=a;n++}}
+   if(!n||parts.some(p=>p.status==='rejected'))throw Error('readings missing')}),
+  source('River forecasts (Weather Service)',async()=>{
+   const a=await Promise.allSettled(IDS.filter(i=>!G[i].nf).map(async i=>{const j=await get(`${NOAA}/gauges/${i.toLowerCase()}/stageflow/forecast`),p=(j.data||[]).filter(x=>num(x.primary)).map(x=>[Date.parse(x.validTime),x.primary]);if(!p.length)throw Error('empty');Object.assign(S.g[i]??={},{fc:p,issued:Date.parse(j.issuedTime)})}));
+   if(a.some(x=>x.status==='rejected'))throw Error('one or more missing')}),
+  source('Flood stages, impacts and past floods (NOAA)',async()=>{
+   const a=await Promise.allSettled(IDS.map(async i=>{const j=await get(`${NOAA}/gauges/${i.toLowerCase()}`),c=j.flood.categories,s=['action','minor','moderate','major'].map(k=>c[k]?.stage),o=j.status?.observed;
+    Object.assign(S.g[i]??={},{st:s.every(num)?s:null,zero:j.inundation?.zeroDatum?.value,imp:(j.flood.impacts||[]).map(x=>[x.stage,x.statement]),cr:(j.flood.crests?.historic||[]).filter(x=>!x.olddatum&&num(x.stage)).map(x=>[Date.parse(x.occurredTime),x.stage]),alt:o&&num(o.primary)?[Date.parse(o.validTime),o.primary]:null})}));
+   if(a.some(x=>x.status==='rejected'))throw Error('one or more missing')}),
+  source('Official warnings (Weather Service)',async()=>{
+   const seen={};for(const z of['NJC027','NJZ008','NJC031'])for(const f of(await get(`${NWS}/alerts/active?zone=${z}`)).features){const p=f.properties,t=p.description||'',w=/\* WHERE\.\.\.([\s\S]*?)(?=\n\s*\* |$)/.exec(t)?.[1].replace(/\s+/g,' ').trim()||'';
+    const fl=/flood/i.test(p.event)?1:0;if(p.status==='Test'||z==='NJC031'&&!fl)continue;
+    if(z==='NJC031'&&!/Little Falls|Singac|Pine Brook|Pompton/i.test(w))continue;
+    seen[p.id]={fl,e:p.event,w:w||p.areaDesc,s:/\* WHAT\.\.\.([\s\S]*?)(?=\n\s*\* |$)/.exec(t)?.[1].replace(/\s+/g,' ').trim()||p.headline,t:t+(p.instruction?'\n\n'+p.instruction:''),at:Date.parse(p.sent),end:Date.parse(p.ends||p.expires)}}
+   S.al=Object.values(seen).sort((a,b)=>b.fl-a.fl)}),
+  source('Upstream rivers (USGS)',async()=>{
+   const sites=UP.flatMap(x=>x[1].map(y=>y[1])),r=await readings([...sites,RAIN],'00045,00060,00065',72),u={};
+   for(const s of sites){const q=r[s+' 00060'],h=r[s+' 00065'],one=a=>{if(!a?.length)return null;const n=a.at(-1),b=a.filter(p=>p[0]<=n[0]-6*H).at(-1);return{t:n[0],v:n[1],b:b&&n[0]-b[0]<8*H?b[1]:null}};u[s]={q:one(q),h:one(h)}}
+   if(!Object.values(u).some(x=>x.q||x.h))throw Error('no readings');
+   S.up=u;const a=(r[RAIN+' 00045']||[]).filter(p=>p[1]>=0&&p[1]<=4);S.rain72=a.length>200?a.reduce((n,p)=>n+p[1],0):null}),
+  source('Upstream flood status (NOAA)',async()=>{
+   const j=await get(`${NOAA}/gauges?bbox.xmin=-74.95&bbox.ymin=40.65&bbox.xmax=-74.1&bbox.ymax=41.2&srid=EPSG_4326`),c={};for(const g of j.gauges)c[g.lid]=g.status?.observed?.floodCategory;S.cat=c}),
+  source('Seven-day rain forecast (NOAA)',async()=>{
+   const q=`geometry=-74.9,40.65,-74.1,41.25&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=qpf&returnGeometry=false&f=json`;
+   const a=await Promise.all([1,2,3,4,5].map(n=>get(`${ARC}/vector/rest/services/precip/wpc_qpf/MapServer/${n}/query?${q}`)));
+   S.qpf=a.map(j=>{if(!j.features)throw Error('empty');const v=j.features.map(f=>f.attributes.qpf);return v.length?[v.length>1?Math.min(...v):Math.max(...v),Math.max(...v)]:[0,0]})}),
+  source('Weather (Weather Service)',loadWx),
+  source('Weather around the county (Weather Service)',async()=>{
+   const a=await Promise.allSettled(SIX.map(async s=>(await get(`${NWS}/gridpoints/PHI/${s[1]}/forecast`)).properties.periods.slice(0,3).map(p=>[Date.parse(p.endTime),p.temperature,p.probabilityOfPrecipitation?.value||0,kind(p.icon),p.isDaytime?1:0,p.shortForecast])));
+   if(!a.some(x=>x.status==='fulfilled'))throw Error('nothing loaded');S.cw=a.map(x=>x.value||null);if(a.some(x=>x.status==='rejected'))throw Error('part missing')})];
+ jobs.forEach(j=>j.then(paint));
+ await Promise.all(jobs);
+ if(Object.values(S.ok).some(x=>x.ok)){S.at=Date.now();try{localStorage.lpfw=JSON.stringify(S)}catch{}}
+ // Inside a file preview nothing can load, so show a clearly marked example. A real website never does this.
+ else if(location.protocol==='file:'||location.origin==='null'||/claude/.test(location.hostname)){const e=$('sample')?.textContent.trim();if(e){S=JSON.parse(e);sample=true;$('example').hidden=false}}
+ paint();
+}
+
+// ---------- Rules ----------
+const stages=i=>S.g[i]?.st||G[i].st;
+const cat=(i,v)=>{const s=stages(i);return RANK[v>=s[3]?4:v>=s[2]?3:v>=s[1]?2:v>=s[0]?1:0]};
+const R=c=>RANK.indexOf(c);
+function look(i){
+ const d=S.g[i]||{},o=d.obs||[],a=o.at(-1),b=d.alt,now=!a?b:!b||b[0]<=a[0]?a:b,t=clock();
+ const f=(d.fc||[]).filter(p=>p[0]>(now?.[0]||0)&&p[0]>t-H),old=!now||t-now[0]>2.5*H,fold=!d.issued||t-d.issued>30*H;
+ const back=o.filter(p=>now&&p[0]<=now[0]-3*H).at(-1),rate=now&&back&&now[0]-back[0]<4*H?(now[1]-back[1])/((now[0]-back[0])/H):null;
+ const pk=f.length&&!fold?f.reduce((m,p)=>p[1]>m[1]?p:m):null;
+ const hi=o.length?o.reduce((m,p)=>p[1]>m[1]?p:m):null;
+ return{i,r:G[i].r,at:G[i].at,o,f:fold?[]:f,now,old,fold,rate,pk,hi,nc:now?cat(i,now[1]):null,pc:pk?cat(i,pk[1]):null,trend:rate===null?'':rate>.02?'rising':rate<-.02?'falling':'steady',more:pk&&now&&pk[1]>now[1]+.04};
+}
+// When the forecast crosses a level, going up or down.
+function cross(g,lv,up=true){
+ const s=[...(g.now?[g.now]:[]),...g.f];
+ for(let k=1;k<s.length;k++){const[a,b]=[s[k-1],s[k]];if(up?a[1]<lv&&b[1]>=lv:a[1]>=lv&&b[1]<lv)return a[0]+(lv-a[1])/(b[1]-a[1])*(b[0]-a[0])}
+ return null;
+}
+
+// ---------- Painting ----------
+let gid=own()[0]||'PINN4',road=town?'lp':'all',staffs='';
+// ---------- Weather ----------
+function kind(u=''){u=u||'';return/tsra|tornado|hurricane|tropical/.test(u)?'storm':/snow|blizzard|sleet|fzra/.test(u)?'snow':/rain|shower/.test(u)?'rain':/fog|haze|smoke|dust/.test(u)?'fog':/ovc|bkn/.test(u)?'cloud':/sct/.test(u)?'part':'clear'}
+const CL='<path d="M9 25a6 6 0 0 1 .6-12 8.500 8.500 0 0 1 16-1A6.500 6.500 0 0 1 25 25Z" fill="#8fb0ba"/>',ORB=(d,x=16,y=16,q=7)=>d?`<g fill="#f5b52e" stroke="#f5b52e" stroke-width="2" stroke-linecap="round"><circle cx="${x}" cy="${y}" r="${q-1}"/>${[0,45,90,135,180,225,270,315].map(a=>`<path d="M${x} ${y-q-3}v-2" transform="rotate(${a} ${x} ${y})"/>`).join('')}</g>`:`<path d="M${x+2} ${y-q-1}a${q+1} ${q+1} 0 1 0 ${q} ${q+4}a${q} ${q} 0 0 1 ${-q} ${-q-4}Z" fill="#9db7e8"/>`;
+const ic=(k,d=1)=>`<svg viewBox="0 0 34 34" aria-hidden="true">${k==='clear'?ORB(d,17,17,8):k==='part'?ORB(d,12,12,5)+`<g transform="translate(3 5)">${CL}</g>`:CL+(k==='rain'||k==='storm'?'<path d="M11 27l-1.500 4M17 27l-1.500 4M23 27l-1.500 4" stroke="#2e9fc4" stroke-width="2.200" stroke-linecap="round"/>':'')+(k==='storm'?'<path d="M18 17l-4 7h4l-2 6 6-8h-4l2-5Z" fill="#f5b52e"/>':'')+(k==='snow'?'<g fill="#5fb7dd"><circle cx="11" cy="29" r="1.800"/><circle cx="17" cy="31" r="1.800"/><circle cx="23" cy="29" r="1.800"/></g>':'')+(k==='fog'?'<path d="M8 28h18M11 31h13" stroke="#8fb0ba" stroke-width="2" stroke-linecap="round"/>':'')}</svg>`;
+let was='',wxBusy=false;
+function weather(){
+ const w=S.wx;$('wxp').textContent=sample?'Example weather for Lincoln Park.':town?`For ${town}.`:'For Morristown, near the middle of the county. Pick your town at the top for its own forecast.';if(!w){if(S.ok['Weather (Weather Service)']&&!wxBusy){$('cond').textContent='Weather isn\'t loading';$('wxl').textContent='Weather isn\'t loading right now.'}return}
+ const t=clock(),hs=(w.h||[]).filter(h=>h[0]+H>t),n=w.now&&t-w.now.t<2.5*H?w.now:null,h0=hs[0],f=n?n.f:h0?.[1],k=n?n.k:h0?.[3]||'part',lit=h0?h0[4]:1;
+ sky(k);if(f==null)return;
+ const key=JSON.stringify([w,Math.floor(t/H)]);if(key===was)return;was=key;
+ $('temp').innerHTML=ic(k,lit)+`<span>${f}\u00b0</span>`;
+ $('cond').textContent=(n?n.x:h0[5])||'';
+ const wind=n&&n.wind!=null?n.wind<3&&!n.gust?'Calm wind.':`Wind ${n.wind} mph${n.dir!=null?' from the '+['north','northeast','east','southeast','south','southwest','west','northwest'][Math.round(n.dir/45)%8]:''}${n.gust?`, gusts to ${n.gust}`:''}.`:'';
+ const day1=hs.slice(0,24),wet=day1.filter(h=>h[2]>=30),top=wet.reduce((m,h)=>!m||h[2]>m[2]?h:m,null),ice=day1.find(h=>h[1]<=32);
+ $('wxh').textContent=top?`${top[3]==='snow'?'Snow':top[3]==='storm'?'Storms':'Rain'} ${top[2]>=55?'likely':'possible'} ${top[0]<=t?'now':'around '+hour(top[0])}`:day1.length?'Dry for the next 24 hours':'Weather';
+ $('wxl').textContent=[n&&n.feel!=null&&n.feel!==n.f?`Feels like ${n.feel}\u00b0.`:'',wind,top?`Highest chance ${top[2]}%.`:'',w.sun?`Sunset ${hm(w.sun[1])}.`:'',n?`Measured ${hm(n.t)} at ${n.at||'Caldwell'} airport.`:'Current reading missing, so this is the forecast.'].filter(Boolean).join(' ');
+ $('wxnote').textContent=ice?f<=32?'It\'s at or below freezing. Standing water and wet roads can be icy.':`Freezing by about ${hour(ice[0])}. Standing water and wet roads can ice over.`:'';
+ if(day1.length){const a=Math.min(...day1.map(h=>h[1])),b=Math.max(...day1.map(h=>h[1]))||1,y=v=>8+(v-a)/((b-a)||1)*36;
+  $('hrs').innerHTML=`<svg width="${day1.length*64}" height="84" aria-hidden="true"><polyline points="${day1.map((h,j)=>`${j*64+32},${84-y(h[1])}`).join(' ')}" fill="none" stroke="#f2a63c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${day1.map((h,j)=>`<circle cx="${j*64+32}" cy="${84-y(h[1])}" r="4" fill="${h[1]<=32?'#4bb3dc':'#f2a63c'}"/>`).join('')}</svg>`+day1.map((h,j)=>`<li><span>${j?F(h[0],{hour:'numeric'}):'Now'}</span>${ic(h[3],h[4])}<div class="tt"><b style="bottom:${y(h[1])}px">${h[1]}\u00b0</b></div><div class="pp">${h[2]>=10?h[2]+'%':''}</div></li>`).join('')}
+ const D=[];for(const p of(w.d||[]).filter(p=>p[0]+12*H>t)){const q=dayKey(p[0]);let e=D.at(-1);if(!e||e.q!==q){if(p[4]||!D.length)D.push(e={q,t:p[0],k:p[3],d:p[4],pop:0});else continue}if(p[4])e.hi=p[1];else e.lo=p[1];e.pop=Math.max(e.pop,p[2])}
+ const five=D.slice(0,6),v=five.flatMap(e=>[e.hi,e.lo]).filter(x=>x!=null),lo=Math.min(...v),hi=Math.max(...v),X=x=>(x-lo)/((hi-lo)||1)*100;
+ $('days').innerHTML=five.map(e=>`<li><strong>${dayKey(e.t)===dayKey(t)?'Today':F(e.t,{weekday:'long'})}</strong>${ic(e.k,e.d)}<span class="pp">${e.pop>=10?e.pop+'%':''}</span><span class="lo">${e.lo!=null?e.lo+'\u00b0':''}</span><div class="rg"><i style="left:${X(e.lo??lo)}%;right:${100-X(e.hi??e.lo)}%"></i></div><b>${e.hi!=null?e.hi+'\u00b0':''}</b></li>`).join('');
+}
+// The sky follows the real time of day and the measured weather.
+function sky(k){const t=Date.now(),s=S.wx?.sun,m=x=>+F(x,{hour:'numeric',hourCycle:'h23'})*60+ +F(x,{minute:'numeric'}),n=m(t),u=s?m(s[0]):420,d=s?m(s[1]):1020;$('hero').dataset.sky=Math.abs(n-u)<35?'dawn':Math.abs(n-d)<35?'dusk':n>u&&n<d?'day':'night';if(k)$('hero').dataset.wx=k}
+function tock(){const n=Date.now(),a=F(n,{hour:'numeric',minute:'2-digit',second:'2-digit'}).split(/\s/);$('clock').innerHTML=`${a[0]}<small>${a[1]}</small>`;$('date').textContent=F(n,{weekday:'long',month:'long',day:'numeric'})}
+{let x='M0 130V96',z=7;const q=()=>(z=z*16807%2147483647)/2147483647;for(let a=0;a<1200;a+=13+q()*12){const h=22+q()*34;x+=`L${a.toFixed(0)} 96l7 ${-h.toFixed(0)}l7 ${h.toFixed(0)}`}$('trees').setAttribute('d',x+'L1200 96V130Z')}
+tock();sky();setInterval(tock,1000);
+const pct=(i,v)=>{const s=stages(i);if(s[2]===Infinity){const g=s[1]-s[0],b=s[0]-3*g;return v<=b?2:v<s[0]?(v-b)/(3*g)*20:v<s[1]?20+(v-s[0])/g*20:Math.min(58,40+(v-s[1])*6)}const lo=s[0]-(s[3]-s[0]),k=[lo,...s,s[3]+Math.max(2,s[3]-s[1])];if(v<=lo)return 2;for(let n=0;n<5;n++)if(v<k[n+1])return n*20+(v-k[n])/(k[n+1]-k[n])*20;return 100};
+function paint(){
+ const L=Object.fromEntries(IDS.map(i=>[i,look(i)])),all=area().map(i=>L[i]);
+ hero(L,all);county(L);house();weather();warn();next(all);river(L[gid]);roads(L);upstream();rain();sources();mapSay(L);
+}
+function hero(L,all){
+ const has=all.filter(g=>g.now);if(!has.length){if(Object.keys(S.ok).length>8){$('head').textContent="Live river data isn't loading";$('hero').dataset.c='action';$('sub').innerHTML='<p>That doesn\'t mean there is no risk. Check <a href="https://water.noaa.gov/gauges/sign4">NOAA\'s river page</a> and call 911 in danger.</p>';$('asof').textContent=''}return}
+ const fresh=has.filter(g=>!g.old),bad=all.filter(g=>g.old||!G[g.i].nf&&(g.fold||!g.pk)),live=(S.al||[]).filter(a=>!(a.end<clock())),alerts=live.filter(a=>a.fl!==0),other=live.filter(a=>a.fl===0),noAl=!S.ok['Official warnings (Weather Service)']?.ok&&!sample;
+ const n=Math.max(0,...fresh.map(g=>R(g.nc))),p=Math.max(0,...all.filter(g=>g.pc).map(g=>R(g.pc))),top=RANK[Math.max(n,p)];
+ const riv=(k,q)=>list([...new Set(all.filter(g=>R(g[q])===k).map(g=>g.r))]);
+ let h;
+ if(p>n&&p>1){const t=Math.min(...all.filter(g=>R(g.pc)===p).map(g=>cross(g,stages(g.i)[p-1])||g.pk[0])),by=t>clock()?` by about ${hour(t)}`:'';h=n>1?`${WORD[RANK[n]]} now, ${RANK[p]} forecast${by}`:`${WORD[RANK[p]]} forecast on the ${riv(p,'pc')}${by}`}
+ else if(n>1)h=`${WORD[RANK[n]]} on the ${riv(n,'nc')} now`;
+ else if(!fresh.length)h='Live river readings are missing';
+ else if(alerts.length)h=town?'A flood alert is active in the county':'A flood alert is active';
+ else if(other.length)h='A weather alert is active';
+ else if(bad.length||noAl)h="Can't confirm the forecast right now";
+ else h=Math.max(n,p)===1?'Rivers are high, but no flooding is forecast':'No river flooding is forecast';
+ $('hero').dataset.c=n<2&&p<2&&!live.length&&(bad.length||noAl)?'action':live.length&&top==='none'?'action':top;
+ $('head').textContent=h;
+ const line=a=>{const g=a.filter(x=>x.now).sort((x,y)=>Math.max(R(y.nc),R(y.pc||'none'))-Math.max(R(x.nc),R(x.pc||'none')))[0];if(!g)return'';
+  return `<p><strong>${g.r} at ${g.at}:</strong> ${g.old?'last read':''} ${ft(g.now[1])}${g.trend?', '+g.trend:''}. ${g.pk?g.more?`Forecast to peak near ${ft(g.pk[1])} around ${hour(g.pk[0])}${g.pk===g.f.at(-1)?', when the forecast ends':''}.`:g.trend==='rising'?'The forecast had it easing by now, so watch this one.':'Forecast to ease from here.':G[g.i].nf?'No forecast is made here.':'No current forecast.'}</p>`};
+ const sev=g=>Math.max(R(g.nc||'none'),R(g.pc||'none')),rank=[...all].sort((a,b)=>sev(b)-sev(a)||(b.now?pct(b.i,b.now[1]):0)-(a.now?pct(a.i,a.now[1]):0)),byRiver=[...new Set(rank.map(g=>g.r))].slice(0,3);
+ $('sub').innerHTML=(town&&!own().length?`<p>No river gauge with flood levels covers ${esc(town)}. This is the county as a whole.</p>`:'')+byRiver.map(n=>line(all.filter(g=>g.r===n))).join('')+other.map(a=>`<p><strong>${esc(a.e)}</strong> until ${hm(a.end)} ${F(a.end,{weekday:'short'})}.</p>`).join('')+(bad.length||noAl?`<p>Some data is missing or old: ${esc([...bad.map(g=>g.at),...(noAl?['official warnings']:[])].join(', '))}. That doesn't mean there is no risk.</p>`:'');
+ $('bank').style.setProperty('--lv',30+13*Math.max(n,p)+'px');
+ $('asof').textContent=(sample?'Example levels from ':'River levels from ')+hm(Math.max(...has.map(g=>g.now[0])))+' '+F(Math.max(...has.map(g=>g.now[0])),{weekday:'short'});
+ const ax=['Watch','Minor','Moderate','Major'].map((w,k)=>`<span style="bottom:${(k+1)*20}%">${w}</span>`).join('');
+ const html=`<div class="ax" style="height:clamp(190px,46vw,270px)">${ax}</div>`+(town&&own().length?all:rank).slice(0,4).map(g=>`<div class="st"><div class="tube">${g.now?`<div class="fill" style="height:${pct(g.i,g.now[1])}%"></div>`:''}${g.pk?`<div class="pk" style="bottom:calc(${pct(g.i,g.pk[1])}% - 1px)"></div>`:''}${RANK.map((c,k)=>`<i style="bottom:${k*20}%;background:var(--${c})"></i>`).join('')}</div><b>${g.now?g.now[1].toFixed(1):'?'}</b>feet<em>${g.old?'old reading':g.trend||'no trend'}</em>${g.r}, ${g.at}</div>`).join('');
+ if(html!==staffs){staffs=html;$('staffs').innerHTML=html;$('staffs').style.setProperty('--n',Math.min(4,all.length))}
+ $('key').textContent='Water shows the level now. The dashed line is the highest level still forecast.'+(all.length>4?` These are the four most serious of ${all.length} gauges. All of them are listed below.`:'');
+}
+function county(L){
+ const g=CID.map(i=>L[i]),up=g.filter(x=>x.now&&!x.old),fl=up.filter(x=>R(x.nc)>1),coming=g.filter(x=>x.pc&&R(x.pc)>1&&R(x.pc)>R(x.nc||'none'));
+ $('cosay').textContent=!up.length?'River readings haven\'t loaded.':`${fl.length?`${fl.length} of ${up.length} gauges ${fl.length===1?'is':'are'} at flood stage now.`:`None of the ${up.length} gauges reporting is at flood stage.`} ${coming.length?`${coming.length} ${coming.length===1?'is':'are'} forecast to get worse.`:'None is forecast to reach a higher flood level.'}`;
+ const x=[...g].sort((a,b)=>Math.max(R(b.nc||'none'),R(b.pc||'none'))-Math.max(R(a.nc||'none'),R(a.pc||'none'))).map(x=>`<button type="button" data-g="${x.i}"><b>${x.r}, ${x.at}</b><span class="r">${x.now?ft(x.now[1]):'No reading'}</span><small data-c="${x.nc||'none'}">${x.nc?`<i class="dot"></i>${x.old?'Old reading':WORD[x.nc]}`:'Not loading'}</small><small class="r">${G[x.i].nf?x.trend||'no trend':x.pk?x.more?`peak ${ft(x.pk[1])} ${esc(hour(x.pk[0]))}`:'easing':'no forecast'}</small></button>`).join('');
+ if(x!==county.x)$('crv').innerHTML=county.x=x;
+ if(!S.cw){if(S.ok['Weather around the county (Weather Service)'])$('cwx').innerHTML='<p>Weather isn\'t loading right now.</p>';return}
+ const y=S.cw.map((a,k)=>{const p=(a||[]).filter(q=>q[0]>clock()).slice(0,2);if(p.length<2)return'';const t=p.map(q=>q[1]),m=p[1][2]>p[0][2]?p[1]:p[0];return`<button type="button" data-t="${esc(SIX[k][2])}">${ic(m[3],m[4])}<b>${SIX[k][0]}</b><span class="r">${Math.max(...t)}\u00b0 / ${Math.min(...t)}\u00b0</span><small data-en>${esc(m[5])}</small><small class="r">${m[2]>=10?m[2]+'%':''}</small></button>`}).join('')||'<p>Weather isn\'t loading right now.</p>';
+ if(y!==county.y)$('cwx').innerHTML=county.y=y;
+}
+$('crv').onclick=e=>{const b=e.target.closest('button');if(b){gid=b.dataset.g;river(look(gid));$('rivers').scrollIntoView({block:'start'})}};
+$('cwx').onclick=e=>{const b=e.target.closest('button');if(b){setTown(b.dataset.t);scrollTo({top:0})}};
+$('town').innerHTML='<option value="">All of Morris County</option>'+Object.keys(T).map(t=>`<option>${t}</option>`).join('');
+$('town').onchange=e=>setTown(e.target.value);
+// Shows only what applies to the chosen town
+function dress(){
+ $('town').value=town;const lp=town==='Lincoln Park';
+ document.querySelectorAll('[data-lp]').forEach(e=>e.hidden=!lp&&!(e.closest('nav')&&!town));
+ $('wayin').hidden=!!town&&!lp;$('up').hidden=$('uplead').hidden=!lp;$('wath').textContent=lp?'Water still on its way':'Rain on its way';
+ $('rtown').textContent=town;$('rt').hidden=!town;for(const b of $('rt').children)b.setAttribute('aria-pressed',b.dataset.r===road);
+ $('addr').placeholder=town?`Street address, ${town}`:'Street address and town';
+}
+function setTown(t){
+ town=T[t]?t:'';try{localStorage.lpfwTown=town}catch{}
+ gid=own()[0]||'PINN4';road=town?'lp':'all';was='';dress();
+ if(!sample){S.wx=null;wxBusy=true;$('temp').textContent='';$('cond').textContent='Loading weather';$('wxl').textContent='Loading weather.';$('wxh').textContent='Weather';for(const i of['wxnote','hrs','days'])$(i).textContent='';source('Weather (Weather Service)',loadWx).then(()=>{wxBusy=false;paint()})}
+ paint();aim();
+}
+function warn(){
+ const a=(S.al||[]).filter(x=>!(x.end<clock()));
+ if(!S.al){$('warn').innerHTML=S.ok['Official warnings (Weather Service)']?'<p>Official warnings didn\'t load. <a href="https://www.weather.gov/phi/">Check the Weather Service</a>.</p>':'<p>Loading official warnings.</p>';return}
+ const open=new Set([...$('warn').querySelectorAll('details[open]')].map(d=>d.dataset.k));
+ $('warn').innerHTML=a.length?a.map(x=>`<details data-k="${esc(x.e+x.w)}" ${open.has(x.e+x.w)?'open':''}><summary>${esc(x.e)}: ${esc(x.w)}</summary><p class="small">Issued ${hm(x.at)} ${F(x.at,{weekday:'short',month:'short',day:'numeric'})}</p><p data-en lang="en">${esc(x.s)}</p><pre data-en lang="en">${esc(x.t)}</pre></details>`).join(''):!sample&&!S.ok['Official warnings (Weather Service)']?.ok?'<p>Official warnings can\'t be confirmed right now. <a href="https://www.weather.gov/phi/">Check the Weather Service</a>.</p>':'<p>No flood or weather alerts are active for Morris County.</p>';
+}
+function next(all){
+ const e=[];
+ for(const g of all){const s=stages(g.i);if(!g.now||!g.f.length)continue;
+  for(let k=1;k<4;k++){const u=cross(g,s[k]),d=cross(g,s[k],false);
+   if(u)e.push([u,RANK[k+1],`${g.r} at ${g.at} reaches ${RANK[k+1]} flooding, ${ft(s[k])}${g.pk[1]<s[k]+.05?', its forecast peak':''}`]);
+   if(d&&d>(u||0))e.push([d,RANK[k],k===1?`${g.r} at ${g.at} drops below flood stage`:`${g.r} at ${g.at} eases to ${RANK[k]} flooding`])}
+  if(g.more&&R(g.pc)>0&&!s.some((q,k)=>k&&cross(g,q)&&g.pk[1]<q+.05))e.push([g.pk[0],g.pc,`${g.r} at ${g.at} peaks near ${ft(g.pk[1])}${g.pk===g.f.at(-1)?', or keeps rising after the forecast ends':''}`]);
+ }
+ e.sort((a,b)=>a[0]-b[0]);
+ const end=Math.max(0,...all.map(g=>g.f.at(-1)?.[0]||0)),still=all.filter(g=>g.f.length&&R(cat(g.i,g.f.at(-1)[1]))>1);
+ if(end&&still.length)e.push([end,cat(still[0].i,still[0].f.at(-1)[1]),`The forecast ends with flooding still under way at ${still.map(g=>g.at).join(', ')}`]);
+ $('next').innerHTML=e.length?e.map(([t,c,x])=>`<li data-c="${c}"><time>${esc(hour(t))}</time><span><i class="dot"></i>${esc(x)}</span></li>`).join(''):`<li><time>Next 3 days</time><span>${all.some(g=>g.f.length)?'No river is forecast to cross a flood level.':'The forecast isn\'t available.'}</span></li>`;
+}
+
+// Chart
+function river(g){
+ const i=g.i,s=stages(i),name=`${g.r} at ${g.at}`;
+ $('gt').innerHTML=[...new Set([...area(),i])].map(k=>`<button data-g="${k}" aria-pressed="${k===i}">${G[k].r}, ${G[k].at}</button>`).join('');
+ const base=g.now?`${name}: ${g.now[1].toFixed(2)} ft at ${hm(g.now[0])} ${F(g.now[0],{weekday:'short'})}, ${WORD[g.nc].toLowerCase()}`:'No reading';
+ $('read').textContent=base;
+ const el=$('ch'),W=el.clientWidth||340,HH=330,l=38,r=8,t=14,b=34;
+ const t1=g.f.at(-1)?.[0]||clock(),t0=clock()-4*24*H,o=g.o.filter(p=>p[0]>=t0),band=g.f.map(p=>[p[0],p[1],(G[i].miss||[0,0,0])[Math.min(2,Math.max(0,Math.floor((p[0]-(g.now?.[0]||p[0]))/864e5)))]]);
+ const v=[...o.map(p=>p[1]),...band.flatMap(p=>[p[1]+p[2],p[1]-p[2]]),s[1],s[3]].filter(Number.isFinite),lo=Math.floor(Math.min(...v)-.3),hi=Math.ceil(Math.max(...v)+.3);
+ const X=q=>l+(q-t0)/(t1-t0)*(W-l-r),Y=q=>t+(hi-q)/(hi-lo)*(HH-t-b),P=a=>a.map((p,k)=>(k?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+ let x='';
+ s.forEach((q,k)=>{const top=k<3?s[k+1]:hi;if(q<hi&&top>lo)x+=`<rect x="${l}" width="${W-l-r}" y="${Y(Math.min(top,hi))}" height="${Y(Math.max(q,lo))-Y(Math.min(top,hi))}" fill="var(--${RANK[k+1]})" opacity=".17"/>`;
+  if(k&&q>lo&&q<hi)x+=`<text x="${l+6}" y="${Y(q)-5}" font-size="13" paint-order="stroke" stroke="var(--bg)" stroke-width="4" fill="var(--ink)">${['','Minor','Moderate','Major'][k]} ${q} ft</text><line x1="${l}" x2="${W-r}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--${RANK[k+1]})"/>`});
+ const step=Math.max(1,Math.ceil((hi-lo)/7));for(let q=lo;q<=hi;q+=step)x+=`<text x="${l-7}" y="${Y(q)+4}" text-anchor="end" font-size="13" fill="var(--soft)">${q}</text>`;
+ for(let q=Math.ceil(t0/H)*H;q<t1;q+=H)if(F(q,{hour:'numeric',hourCycle:'h23'})%24===12&&X(q)>l+12&&X(q)<W-16)x+=`<text x="${X(q)}" y="${HH-10}" text-anchor="middle" font-size="13" fill="var(--soft)">${F(q,{weekday:'short'})}</text>`;
+ if(band.length&&g.now)x+=`<path d="${P([g.now,...band.map(p=>[p[0],p[1]+p[2]])])}${band.slice().reverse().map(p=>'L'+X(p[0])+' '+Y(p[1]-p[2])).join('')}Z" fill="var(--river)" opacity=".2"/>`;
+ if(o.length)x+=`<path d="${P(o)}" fill="none" stroke="var(--river)" stroke-width="3" stroke-linejoin="round"/>`;
+ if(g.f.length)x+=`<path d="${P([...(g.now?[g.now]:[]),...g.f])}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="5 5"/>`;
+ if(g.now)x+=`<line x1="${X(g.now[0])}" x2="${X(g.now[0])}" y1="${t}" y2="${HH-b}" stroke="var(--ink)" opacity=".35"/><circle cx="${X(g.now[0])}" cy="${Y(g.now[1])}" r="5" fill="var(--river)" stroke="var(--bg)" stroke-width="2"/>`;
+ el.setAttribute('viewBox',`0 0 ${W} ${HH}`);el.innerHTML=x+'<line id="cur" stroke="var(--ink)" opacity="0"/>';
+ el.onpointermove=e=>{const m=t0+(e.clientX-el.getBoundingClientRect().left-l)/(W-l-r)*(t1-t0),a=[...o.map(p=>[...p,'measured']),...g.f.map(p=>[...p,'forecast'])];if(!a.length)return;const p=a.reduce((n,q)=>Math.abs(q[0]-m)<Math.abs(n[0]-m)?q:n);
+  $('read').textContent=`${hm(p[0])} ${F(p[0],{weekday:'short'})}: ${p[1].toFixed(p[2]==='forecast'?1:2)} ft ${p[2]}`;const c=el.querySelector('#cur');for(const[k,q]of[['x1',X(p[0])],['x2',X(p[0])],['y1',t],['y2',HH-b],['opacity',.6]])c.setAttribute(k,q)};
+ el.onpointerleave=()=>{$('read').textContent=base;el.querySelector('#cur')?.setAttribute('opacity',0)};
+ $('chnote').textContent=g.f.length?`Solid line: measured. Dashed: official forecast, issued ${hm(S.g[i].issued)} ${F(S.g[i].issued,{weekday:'short'})}. ${G[i].miss?`Shading: how far off forecasts here typically were in this December's flood.`:`Forecast accuracy hasn't been measured for this gauge.`}`:G[i].nf?'Solid line: measured. The Weather Service makes no forecast for this gauge.':'No current forecast for this gauge.';
+ crests(g);
+}
+function crests(g){
+ const c=S.g[g.i]?.cr,u=$('crests');if(!c?.length||!g.hi){u.innerHTML='';$('crs').textContent='Past floods haven\'t loaded.';return}
+ const past=c.filter(p=>Math.abs(p[0]-g.hi[0])>10*864e5).sort((a,b)=>b[1]-a[1]),k=past.filter(p=>p[1]>g.hi[1]).length,me=[g.hi[0],g.hi[1],1],a=[...past];a.splice(k,0,me);
+ const show=[...new Set([0,1,2,k-2,k-1,k,k+1,k+2])].filter(n=>n>=0&&n<a.length).sort((x,y)=>x-y),lo=stages(g.i)[0]-2,hi=a[0][1],flood=R(cat(g.i,g.hi[1]))>1;
+ $('crh').textContent=`${g.r} at ${g.at} against past floods`;
+ $('crs').textContent=flood?`This week's high, ${g.hi[1].toFixed(2)} ft, would rank number ${k+1} on NOAA's list of recorded crests here.`:`This week's high is ${g.hi[1].toFixed(2)} ft, below flood stage.`;
+ u.innerHTML=show.map(n=>{const p=a[n];return`<li class="${p[2]?'me':''}" data-c="${cat(g.i,p[1])}"><span>${n+1}</span><div class="bar"><i style="width:${Math.max(4,(p[1]-lo)/(hi-lo)*100)}%"></i><span>${p[2]?'This week':F(p[0],{month:'short',year:'numeric'})}</span></div><span>${p[1].toFixed(2)} ft</span></li>`}).join('');
+}
+$('gt').onclick=e=>{const b=e.target.closest('button');if(b){gid=b.dataset.g;river(look(gid));$('gt').querySelector('[aria-pressed=true]').focus()}};
+$('skill').tBodies[0].innerHTML=IDS.filter(i=>G[i].avg).map(i=>`<tr><th>${G[i].r}, ${G[i].at}</th>${G[i].avg.map(v=>`<td>off by ${v.toFixed(1)} ft</td>`).join('')}</tr>`).join('');
+
+function roads(L){
+ const out=[[],[],[]];
+ for(const i of IDS){const g=L[i];for(const[lv,x]of S.g[i]?.imp||[]){if(/Paterson|Hawthorne/.test(x)&&!/Lincoln Park|Wayne|Little Falls/.test(x))continue;if(road==='lp'&&town&&!T[town][3].test(x))continue;
+  const at=g.now&&!g.old&&g.now[1]>=lv,t=at?null:cross(g,lv);out[at?0:t||g.pk&&g.pk[1]>=lv?1:2].push({lv,x,g,t:t||g.pk?.[0]})}}
+ out[0].sort((a,b)=>b.lv-a.lv);out[1].sort((a,b)=>a.t-b.t);out[2].sort((a,b)=>(a.lv-(a.g.now?.[1]||0))-(b.lv-(b.g.now?.[1]||0)));
+ const n=out.flat().length;if(!n){$('road').innerHTML=`<p style="margin-top:18px">${IDS.some(i=>S.g[i]?.imp)?`The Weather Service list names no roads in ${esc(town)}. That doesn't mean roads there stay dry.`:'The Weather Service list hasn\'t loaded.'}</p>`;return}
+ const li=(r,k)=>`<li><div>${r.lv} ft<small>${r.g.r}, ${r.g.at}</small>${k===1?`<small>about ${esc(hour(r.t))}</small>`:k===2&&r.g.now?`<small>${r.lv>r.g.now[1]?ft(r.lv-r.g.now[1])+' above now':'reading is old'}</small>`:''}</div><p data-en lang="en">${esc(r.x)}</p></li>`;
+ $('road').innerHTML=[['River is at this level now','moderate'],['Forecast to reach this level','minor'],['Not forecast in the next 3 days','none']].map(([h,c],k)=>out[k].length?`<h3 data-c="${c}"><i class="dot"></i>${h}</h3><ul>${out[k].slice(0,k===2&&road==='all'?10:99).map(r=>li(r,k)).join('')}</ul>`:'').join('');
+}
+$('rt').onclick=e=>{const b=e.target.closest('button');if(!b)return;road=b.dataset.r;for(const x of $('rt').children)x.setAttribute('aria-pressed',x===b);paint()};
+
+function upstream(){
+ if(!S.up)return;let rise=0,n=0;
+ const CW={action:'near flood stage',minor:'minor flooding',moderate:'moderate flooding',major:'major flooding',no_flooding:'below flood stage'};
+ $('up').innerHTML=UP.map(([h,a],k)=>`<div><h3>${h}</h3><ul>${a.map(([lid,s,name])=>{const u=S.up[s]||{},m=k<2&&u.q?u.q:u.h||u.q;if(!m)return`<li><b>${name}</b><span class="r">No reading</span></li>`;
+  const q=m===u.q,d=m.b===null?null:m.v-m.b,lim=q?m.v*.03:.05,w=d===null?'trend not available':Math.abs(d)<lim?'steady over 6 hours':`${d>0?'up':'down'} ${q?Math.round(Math.abs(d)/m.b*100)+'%':Math.abs(d).toFixed(1)+' ft'} in 6 hours`;
+  if(k<2&&d!==null){n++;if(d>=lim)rise++}const c=S.cat?.[lid];
+  return`<li><b>${name}</b><span class="r">${q?m.v.toLocaleString('en-US')+' cu ft/s':m.v.toFixed(1)+' ft'}</span><small data-c="${CW[c]?c:'none'}">${CW[c]?'<i class="dot"></i>'+CW[c]:'No flood stage set'}</small><small class="r">${clock()-m.t>3*H?'old, '+ago(m.t):w}</small></li>`}).join('')}</ul></div>`).join('');
+ $('uplead').textContent=n?`${rise?`${rise} of ${n} rivers upstream ${rise===1?'is':'are'} still rising, so more water is on the way.`:`None of the ${n} rivers upstream with a trend is rising.`} They drain past Lincoln Park, so changes there show up here later.`:'Rivers upstream drain past Lincoln Park. When they fall, relief follows here later.';
+}
+function rain(){
+ const past=S.rain72==null?'':`${S.rain72.toFixed(1)} in fell in Lincoln Park in the past 3 days. `;
+ if(!S.qpf){$('rainsay').textContent=past+'The rain forecast hasn\'t loaded.';return}
+ $('rainsay').textContent=past+'Forecast from NOAA for Morris County and the hills that feed its rivers.';
+ const t=S.at||Date.now(),d=n=>F(t+n*864e5,{weekday:'short'}),lab=['Next 24 hours',d(1)+' to '+d(2),d(2)+' to '+d(3),d(3)+' to '+d(5),d(5)+' to '+d(7)],mx=Math.max(2,...S.qpf.map(q=>q[1]));
+ $('rainbars').innerHTML=S.qpf.map(([a,b],k)=>`<li><span>${lab[k]}</span><div class="t"><i style="width:${b/mx*100}%"></i><span>${b<.1?'Little or none':a<b?`${a} to ${b} in`:`About ${b} in`}</span></div></li>`).join('');
+}
+function sources(){
+ $('src').innerHTML=Object.entries(S.ok).map(([k,v])=>`<li><span>${esc(k)}</span><strong>${sample?'Example':v.ok?'Loaded '+hm(v.at):v.at?'Failed. Last good '+ago(v.at):'Not loading'}</strong></li>`).join('')||'<li>Loading</li>';
+}
+
+// ---------- Cameras ----------
+const CAMS=[['NJ_Pompton_River_at_Mountain_View','01388910','Pompton River at Mountain View'],['NJ_Pompton_River_at_Pompton_Plains','01388500','Pompton River at Pompton Plains'],['NJ_Whippany_River_at_Morristown','01381500','Whippany River at Morristown'],['NJ_Passaic_River_abv_Beatties_Dam_at_Little_Falls','01389492','Passaic River at Beatties Dam']];
+$('cams').innerHTML=CAMS.map(c=>`<figure><img loading="lazy" alt="Latest photo: ${c[2]}"><figcaption><strong>${c[2]}</strong><br><span>Checking the time</span></figcaption></figure>`).join('');
+async function cams(){
+ CAMS.forEach(async(c,k)=>{const f=$('cams').children[k],img=f.querySelector('img'),s=f.querySelector('span');let t=null;
+  try{t=Date.parse((await get('https://api.waterdata.usgs.gov/nims/v0/cameras?returnFields=camId,newestImageDT&siteId='+c[1])).find(x=>x.camId===c[0])?.newestImageDT)||null}catch{}
+  img.onerror=()=>{s.textContent='Photo isn\'t loading. That doesn\'t mean the river is safe.'};
+  s.textContent=!t?'Time not confirmed. Check the photo\'s own stamp.':`Taken ${hm(t)} ${F(t,{weekday:'short'})}${Date.now()-t>2.5*H?'. This photo is old.':''}`;
+  img.src=`https://usgs-nims-images.s3.amazonaws.com/720/${c[0]}/${c[0]}_newest.jpg?t=${t||Date.now()}`});
+}
+
+// ---------- Flood maps ----------
+// NOAA publishes one map layer for each river level. A layer's name is its water surface in feet above sea level; subtracting the gauge zero gives the river level.
+const fim={};
+const layers=i=>fim[i]??=(async()=>{const j=await get(`${FIM}${i.toLowerCase()}/MapServer?f=json`),z=S.g[i]?.zero||G[i].zero,a=j.layers.filter(x=>!x.subLayerIds&&/^\d+(\.\d+)?$/.test(x.name)).map(x=>({id:x.id,lv:+(+x.name-z).toFixed(1)})).sort((a,b)=>a.lv-b.lv);if(!a.length)throw Error('no layers');return{a,area:j.layers.find(x=>x.geometryType==='esriGeometryPolygon'&&/study|bound/i.test(x.name))?.id,ext:j.fullExtent}})().catch(e=>{delete fim[i];throw e});
+const merc=(lat,lon)=>[lon*111319.490793,6378137*Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))];
+// Is there water within about 40 feet of a point on one layer? Reads the picture NOAA draws and looks for any colored pixel.
+function wet(i,id,lat,lon){
+ const[x,y]=merc(lat,lon),d=16;
+ return new Promise((ok,no)=>{const m=new Image,t=setTimeout(()=>no(Error('timeout')),20000);m.crossOrigin='anonymous';m.onerror=()=>{clearTimeout(t);no(Error('map'))};
+  m.onload=()=>{clearTimeout(t);try{const c=document.createElement('canvas');c.width=c.height=17;const q=c.getContext('2d');q.drawImage(m,0,0,17,17);const p=q.getImageData(0,0,17,17).data;let n=0;for(let k=3;k<p.length;k+=4)if(p[k]>40)n++;ok(n>0)}catch(e){no(e)}};
+  m.src=`${FIM}${i.toLowerCase()}/MapServer/export?bbox=${x-d},${y-d},${x+d},${y+d}&bboxSR=3857&imageSR=3857&size=17,17&layers=show:${id}&format=png32&transparent=true&f=image`});
+}
+async function reach(i,lat,lon){
+ const{a,area,ext}=await layers(i);
+ // Some maps only draw their end lines, so there is no way to tell "dry" from "not covered".
+ if(area==null){const[x,y]=merc(lat,lon);if(ext&&(x<ext.xmin||x>ext.xmax||y<ext.ymin||y>ext.ymax))return{i,out:true};if(!await wet(i,a.at(-1).id,lat,lon))return{i,unk:a.at(-1).lv}}
+ else if(!(await get(`${FIM}${i.toLowerCase()}/MapServer/${area}/query?geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&returnCountOnly=true&f=json`)).count)return{i,out:true};
+ if(!await wet(i,a.at(-1).id,lat,lon))return{i,never:a.at(-1).lv};
+ let lo=-1,hi=a.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(await wet(i,a[m].id,lat,lon))hi=m;else lo=m}
+ return{i,wet:a[hi].lv,dry:lo<0?null:a[lo].lv};
+}
+function judge(r){
+ const g=look(r.i),n=g.old?null:g.now?.[1],p=g.pk?.[1],m=Math.max(...(G[r.i].miss||[1.35])),kn=!!G[r.i].miss,q=Math.max(n??-99,p??-99),nm=`${g.r} at ${g.at}`;
+ if(n==null)return{k:3,c:'action',h:'Can\'t compare with the river right now',x:`On the flood map, water reaches this spot when the ${nm} is at ${ft(r.wet)}. The current reading is missing or old.`};
+ const why=r.dry===null?`Water is mapped here from the lowest level, ${ft(r.wet)}, at the ${nm}.`:`On the flood map this spot is dry at ${ft(r.dry)} and has water at ${ft(r.wet)}, measured at the ${nm}.`,riv=` The river is ${ft(n)} now${p==null?', with no current forecast':p>n+.04?`, with a forecast peak of ${ft(p)}`:' and is forecast to ease'}.`;
+ if(n>=r.wet)return{k:6,c:'major',h:'The flood map shows water here at the current river level',x:why+riv};
+ if(p>=r.wet)return{k:5,c:'moderate',h:`The flood map shows water here at the forecast peak`,x:why+riv};
+ if(q>=(r.dry??r.wet-1))return{k:4,c:'minor',h:'This is on the edge. Water could reach here',x:why+riv+' That is between the two mapped levels.'};
+ if(p==null)return{k:3,c:'action',h:'Can\'t confirm: the forecast is missing',x:why+riv};
+ const gap=(r.dry??r.wet)-q;
+ return gap<=m?{k:2,c:'action',h:'Dry on the map, but close',x:why+riv+` That leaves about ${ft(gap)}, ${kn?'no more than forecasts here have typically missed by':'which is close enough to watch'}.`}:{k:1,c:'none',h:'Not reached at the forecast peak',x:why+riv+` That leaves about ${ft(gap)} of room.`};
+}
+let run=0;
+async function check(lat,lon,label){
+ const me=++run,box=$('ans');box.innerHTML='<div class="verdict"><h3>Checking the flood maps</h3><p>This can take 15 seconds.</p></div>';
+ mark?.(lat,lon);
+ const ids=FM,q=`geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326`;
+ const[a,el,fema]=await Promise.all([Promise.allSettled(ids.map(i=>reach(i,lat,lon))),get(`https://epqs.nationalmap.gov/v1/json?x=${lon}&y=${lat}&units=Feet&wkid=4326`,15000).then(j=>num(j.value)&&+j.value>0?+j.value:null).catch(()=>null),
+  get(`https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query?${q}&spatialRel=esriSpatialRelIntersects&outFields=FLD_ZONE,ZONE_SUBTY,SFHA_TF&returnGeometry=false&f=json`,12000).then(j=>j.features?.[0]?.attributes||null).catch(()=>null)]);
+ if(me!==run)return;
+ const ok=a.filter(x=>x.status==='fulfilled').map(x=>x.value),fail=ok.length<ids.length;
+ spot={lat,lon,label,ok:ok.map(({i,wet,dry,never,out,unk})=>({i,wet,dry,never,out,unk})),el,z:zone(fema),fail,at:Date.now()};
+ box.innerHTML=answer(spot)+(fail?'':`<div class="acts"><button class="btn" id="save" type="button">Save as my house</button>${inLP(spot)?'<button class="link" id="goto" type="button">Find a way there</button>':''}</div>`);
+ if($('save'))$('save').onclick=()=>{home=spot;try{localStorage.lpfwHome=JSON.stringify(home)}catch{}house();dest();$('house').scrollIntoView({block:'start'})};
+ if($('goto'))$('goto').onclick=()=>goTo(spot);
+}
+// Routes only cover the Lincoln Park area.
+const inLP=p=>p.lat>40.895&&p.lat<40.955&&p.lon>-74.345&&p.lon<-74.265;
+let spot=null,home=null;try{home=JSON.parse(localStorage.lpfwHome||'null')}catch{}
+const zone=f=>f&&(f.SFHA_TF==='T'?/FLOODWAY/.test(f.ZONE_SUBTY)?'Floodway, the highest-risk zone':`High-risk zone ${f.FLD_ZONE}`:/0\.2/.test(f.ZONE_SUBTY||'')?'Moderate-risk zone':'Lower-risk zone');
+// Compares stored map levels with the river now, so a saved house needs no new lookup.
+function answer(d){
+ const hit=d.ok.filter(r=>r.wet!=null).map(judge).sort((x,y)=>y.k-x.k),never=d.ok.filter(r=>r.never!=null),unk=d.ok.find(r=>r.unk!=null);let v;
+ if(hit.length&&!(d.fail&&hit[0].k<4))v=hit[0];
+ else if(d.fail)v={c:'action',h:'The flood maps didn\'t fully load',x:'One or more maps failed, so this can\'t say whether the spot is at risk. Try again in a minute.'};
+ else if(never.length)v={c:'none',h:'Not reached on the river flood maps',x:never.map(r=>`Dry even with the ${G[r.i].r} at ${G[r.i].at} at ${ft(r.never)}, the highest level mapped.`).join(' ')};
+ else if(unk)v={c:'action',h:'No river water is mapped here',x:`The map for the ${G[unk.i].r} at ${G[unk.i].at} shows no water at this spot up to ${ft(unk.unk)}. It doesn't mark where its coverage ends, so this may only mean the spot isn't covered.`};
+ else v={c:'action',h:'Outside the river flood maps',x:'The Weather Service maps don\'t cover this spot, so there is no answer either way. Check the FEMA zone below.'};
+ return`<div class="verdict" data-c="${v.c}"><p class="small" style="margin:0 0 6px" data-en>${esc(d.label)}</p><h3>${esc(v.h)}</h3><p>${esc(v.x)}</p>${hit.length>1?`<p>${esc(hit[1].x)}</p>`:''}<p>This is a model of river water only. Your basement, a nearby brook and storm drains can flood first. If you're told to leave, go.</p></div><div class="facts"><div><b>${d.el?ft(d.el):'Not available'}</b>Ground height above sea level</div><div><b>${d.z?esc(d.z):'<a href="https://msc.fema.gov/portal/search">Look it up at FEMA</a>'}</b>FEMA flood insurance zone</div></div>${past(d.ok)}`;
+}
+// Would past floods have reached this spot? Uses NOAA's recorded crests at each gauge that maps it.
+function past(ok){
+ const on=ok.filter(r=>!r.out&&r.unk==null);if(!on.some(r=>r.wet!=null)||!on.every(r=>S.g[r.i]?.cr))return'';
+ const ev=[];for(const r of on)for(const[t,v]of S.g[r.i].cr){if(t<Date.UTC(2007,0))continue;let e=ev.find(e=>Math.abs(e.t-t)<8*864e5);if(!e)ev.push(e={t,s:-1,g:new Set,top:-99});e.g.add(r.i);e.top=Math.max(e.top,v-stages(r.i)[3]);e.s=Math.max(e.s,r.wet==null?0:v>=r.wet?2:v>=(r.dry??r.wet-1)?1:0)}
+ const nm={'2011-08':'Irene','2021-09':'Ida'},six=ev.sort((a,b)=>b.top-a.top).slice(0,6).sort((a,b)=>b.t-a.t);
+ return`<div class="past"><h3>Would past floods have reached it?</h3><p class="small">What the flood map shows at each flood's recorded river level. It isn't a record of what happened there.</p><ul>${six.map(e=>{const k=new Date(e.t).toISOString().slice(0,7);return`<li><span>${F(e.t,{month:'long',year:'numeric'})}${nm[k]?', '+nm[k]:''}</span><b>${e.s===2?'Water here':e.g.size<on.length?'No full record':e.s===1?'On the edge':'Dry'}</b></li>`}).join('')}</ul></div>`;
+}
+function house(){
+ const h=$('house');h.hidden=!home;if(!home)return;
+ const x=`<h2>My house</h2>${answer(home)}<div class="acts">${inLP(home)?'<button class="link" id="hgo" type="button">Find a way home</button>':''}<button class="link" id="hx" type="button">Remove my house</button></div>`;
+ if(h._x===x)return;h._x=x;h.firstElementChild.innerHTML=x;
+ if($('hgo'))$('hgo').onclick=()=>goTo(home);$('hx').onclick=()=>{home=null;try{localStorage.removeItem('lpfwHome')}catch{}house();dest()};
+}
+$('af').onsubmit=async e=>{e.preventDefault();let q=$('addr').value.trim();if(!q)return;if(!/\bnj\b|new jersey|\b0\d{4}$/i.test(q))q+=(town&&!/,/.test(q)?', '+town.replace(/ \(.*| (Borough|Town)$/g,''):'')+', NJ';
+ const me=++run;$('ans').innerHTML='<div class="verdict"><h3>Finding the address</h3></div>';
+ try{const j=await get(`https://geo.nj.gov/arcgis/rest/services/Tasks/NJ_Geocode/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(q)}&outSR=4326&maxLocations=3&f=json`),c=j.candidates?.[0];if(me!==run)return;
+  if(!c||c.score<80)throw 0;check(c.location.y,c.location.x,c.address)}
+ catch(x){if(me===run)$('ans').innerHTML=`<div class="verdict" data-c="action"><h3>${x===0?'That address wasn\'t found':'The address lookup isn\'t responding'}</h3><p>${sample?'Lookups only work once this file is on a website.':'Try the house number, street and town, or tap your home on the map below.'}</p></div>`}};
+$('here').onclick=()=>{const no=()=>{$('ans').innerHTML='<div class="verdict" data-c="action"><h3>Location isn\'t available</h3><p>Type your address, or tap your home on the map below.</p></div>'};if(!navigator.geolocation)return no();navigator.geolocation.getCurrentPosition(p=>check(p.coords.latitude,p.coords.longitude,`Your location, within about ${Math.round(p.coords.accuracy*3.28)} ft`),no,{enableHighAccuracy:true,timeout:15000})};
+
+let dots=null;const aim=()=>{map?.setView(town?T[town].slice(0,2):[40.85,-74.47],town?13:10);if(radm){radm.setLatLng(spotOf().slice(0,2)).setTooltipContent(town||'Morris County')}};let radm=null;
+let map,pin,mark,mode='now',drawn=0,lf=null;const ov={};
+const BOX=[[40.880,-74.350],[40.985,-74.250]],BOXES={PINN4:[[40.800,-74.400],[40.930,-74.250]],CAMN4:[[40.7045,-74.4173],[40.7422,-74.3696]],MILN4:[[40.6503,-74.5404],[40.6969,-74.5083]],MCPN4:[[40.9873,-74.4049],[41.0221,-74.2922]]};
+// One loader for all three maps
+const leaf=()=>lf||=(()=>{const E='https://unpkg.com/leaflet@1.9.4/dist/leaflet',add=(t,p)=>new Promise((ok,no)=>document.head.append(Object.assign(document.createElement(t),p,{crossOrigin:'',onload:ok,onerror:no})));
+ return Promise.all([add('link',{rel:'stylesheet',href:E+'.css',integrity:'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='}),add('script',{src:E+'.js',integrity:'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='})])})().catch(e=>{lf=null;throw e});
+const noMap=i=>{$(i).innerHTML='<p style="padding:20px">The map couldn\'t load.</p>'};
+const tiles=(n,m=18)=>L.tileLayer(`https://basemap.nationalmap.gov/arcgis/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`,{maxNativeZoom:16,maxZoom:m,className:n==='USGSTopo'?'dk':'',attribution:'USGS, NOAA/NWS'});
+async function startMap(){
+ try{await leaf()}catch{return noMap('map')}
+ map=L.map('map',{scrollWheelZoom:false,maxZoom:18,minZoom:9}).setView([40.85,-74.47],10);dots=L.layerGroup().addTo(map);aim();
+ const topo=tiles('USGSTopo').addTo(map);
+ L.control.layers({'Street map':topo,'Aerial photo':tiles('USGSImageryTopo')},null,{collapsed:false}).addTo(map);
+ mark=(a,b)=>{pin?.remove();pin=L.circleMarker([a,b],{radius:9,color:'#fff',weight:3,fillColor:'#d8262c',fillOpacity:1}).addTo(map);map.panTo([a,b])};
+ map.on('click',e=>{check(e.latlng.lat,e.latlng.lng,'The spot you tapped');$('ans').scrollIntoView({block:'center'})});
+ if(home)mark(home.lat,home.lon);
+ sig='';paint();
+}
+const FM=['SIGN4','PPPN4','PINN4','CAMN4','MILN4','MCPN4'],RFM=FM.slice(0,3);
+const span=()=>{const t0=Math.floor(clock()/H)*H,e=Math.max(0,...FM.map(i=>look(i).f.at(-1)?.[0]||0));return[t0,Math.max(0,Math.floor((e-t0)/H))]};
+// River level at a time, read between the measured level and the six-hour forecast steps
+function lvlAt(g,t){const p=[...(g.now&&!g.old?[g.now]:[]),...g.f];if(!p.length)return null;if(t<=p[0][0])return p[0][1];for(let k=1;k<p.length;k++)if(t<=p[k][0])return p[k-1][1]+(p[k][1]-p[k-1][1])*(t-p[k-1][0])/(p[k][0]-p[k-1][0]);return null}
+const pickLayer=(a,v)=>v<a[0].lv-1?null:a.find(x=>x.lv>=v-.25)||a.at(-1);
+const fimUrl=(i,id,b,w)=>{const p=merc(...b[0]),q=merc(...b[1]);return`${FIM}${i.toLowerCase()}/MapServer/export?bbox=${p},${q}&bboxSR=3857&imageSR=3857&size=${w},${Math.round(w*(q[1]-p[1])/(q[0]-p[0]))}&layers=show:${id}&format=png32&transparent=true&f=image`};
+function layer(i,id){return ov[i+id]??=L.imageOverlay(fimUrl(i,id,BOXES[i]||BOX,i==='PINN4'?1600:1100),BOXES[i]||BOX,{opacity:0,className:'water'}).addTo(map).on('error',()=>{$('mapsay').textContent='Part of the flood map didn\'t load. Missing color doesn\'t mean dry.'})}
+async function drawMap(){
+ if(!map)return;if(sample){$('mapsay').textContent='The flood map loads once this file is on a website.';return}
+ const me=++drawn,want=[],miss=[],[t0,n]=span();let t=clock();
+ if(mode==='time'){$('tr').max=n;t=+$('tr').value?t0+$('tr').value*H:clock();$('tt').textContent=n?(+$('tr').value?hour(t):'Now'):'No current forecast'}
+ for(const i of mode==='pick'?[$('lg').value]:FM){
+  try{const{a}=await layers(i),g=look(i);if(mode==='pick'){$('lr').max=a.length-1;want.push([i,a[+$('lr').value],a[+$('lr').value].lv])}
+   else{const v=mode==='now'?g.old?null:g.now?.[1]??null:lvlAt(g,t);if(v==null){miss.push(G[i].at);continue}const x=pickLayer(a,v);if(x)want.push([i,x,v]);
+    if(mode==='time')for(let h=0;h<=n;h+=3){const u=lvlAt(g,t0+h*H),y=u==null?null:pickLayer(a,u);if(y)layer(i,y.id)}}}catch{miss.push(G[i].at)}}
+ if(me!==drawn)return;
+ const on=new Set(want.map(([i,x])=>i+x.id));want.forEach(([i,x])=>layer(i,x.id));for(const k in ov)ov[k].setOpacity(on.has(k)?.72:0);
+ $('mapsay').textContent=(want.length?mode==='pick'?`Colored areas are where NOAA maps water with the ${G[want[0][0]].r} at ${G[want[0][0]].at} at ${ft(want[0][2])}.`:`Colored areas are where NOAA maps water. River levels: ${(want.filter(([i])=>own().includes(i)).length?want.filter(([i])=>own().includes(i)):want).map(([i,x,v])=>`${G[i].at} ${ft(v)}, map drawn at ${ft(x.lv)}`).join('; ')}.`:miss.length?'':'The rivers are below the lowest mapped flood level.')+(miss.length?` No map for ${miss.join(', ')} right now.`:'')+' Tap any spot to check it.';
+ if(mode==='pick'&&want[0]){const v=want[0][1].lv;$('lt').innerHTML=`<strong>${ft(v)}</strong>, ${WORD[cat(want[0][0],v)].toLowerCase()}`}
+}
+let play=0;const halt=()=>{clearInterval(play);play=0;$('tp').textContent='Play'};
+$('tp').onclick=()=>{if(play)return halt();if(+$('tr').value>=+$('tr').max)$('tr').value=0;$('tp').textContent='Pause';play=setInterval(()=>{if(+$('tr').value>=+$('tr').max)return halt();$('tr').value=+$('tr').value+1;drawMap()},350)};
+$('tr').oninput=()=>{if(play)halt();drawMap()};
+const DOT={none:'#1fa98c',action:'#f2d21b',minor:'#f28a1c',moderate:'#d8262c',major:'#9a35c9'};
+let sig='';function mapSay(X){if(dots){dots.clearLayers();for(const i of IDS){const g=X[i];L.circleMarker(POS[i],{radius:9,color:'#fff',weight:2,fillColor:g.nc&&!g.old?DOT[g.nc]:'#7d8b90',fillOpacity:1,bubblingMouseEvents:false}).addTo(dots).bindPopup(`<strong>${g.r}, ${g.at}</strong><br>${g.now?ft(g.now[1])+', '+(g.old?'old reading':WORD[g.nc].toLowerCase()):'No reading'}`)}}const n=FM.map(i=>[X[i].now?.[1].toFixed(1),X[i].old,X[i].pk?.[1]]).join();if(n!==sig){sig=n;drawMap()}}
+$('lg').innerHTML=FM.map(i=>`<option value="${i}">${G[i].r} at ${G[i].at}</option>`).join('');
+$('mt').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;for(const x of $('mt').children)x.setAttribute('aria-pressed',x===b);$('lvl').hidden=mode!=='pick';$('tl').hidden=mode!=='time';halt();drawMap()};
+$('lg').onchange=drawMap;let wait;$('lr').oninput=()=>{clearTimeout(wait);wait=setTimeout(drawMap,250)};
+
+// ---------- Radar ----------
+let rad=null,rfr=[],rk=0,rt=0;
+async function startRadar(){
+ try{await leaf()}catch{return noMap('radar')}
+ rad=L.map('radar',{scrollWheelZoom:false,minZoom:6,maxZoom:10}).setView([40.9,-74.5],8);tiles('USGSTopo',10).addTo(rad);
+ radm=L.circleMarker(spotOf().slice(0,2),{radius:7,color:'#fff',weight:2,fillColor:'#d8262c',fillOpacity:1}).addTo(rad).bindTooltip(town||'Morris County',{permanent:true,direction:'right'});
+ frames();if(!matchMedia('(prefers-reduced-motion:reduce)').matches)spin();else{rk=5;step(0);$('rplay').textContent='Play'}
+}
+function frames(){if(!rad)return;const old=rfr;rfr=[50,40,30,20,10,0].map(m=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${m?`-m${m}m`:''}/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,{opacity:0,attribution:'NWS, Iowa State University'}).addTo(rad));old.forEach(x=>x.remove());step(0)}
+function step(d=1){rk=(rk+d)%6;rfr.forEach((x,k)=>x.setOpacity(k===rk?.7:0));$('rsay').textContent=rk===5?'Radar: latest image.':`Radar: ${50-rk*10} minutes ago.`}
+function spin(){rt=setInterval(()=>{if(!document.hidden)step()},800);$('rplay').textContent='Pause'}
+$('rplay').onclick=()=>{if(!rad)return;if(rt){clearInterval(rt);rt=0;$('rplay').textContent='Play'}else spin()};
+
+// ---------- Ways in ----------
+// 1. Block roads the Weather Service names at this level. 2. Ask for a route. 3. Compare it with the flood map. 4. Block any flooded stretch and ask again.
+const PRE=[['Montville, I-287',40.908,-74.362],['Wayne, Route 23',40.9474,-74.2466],['Pompton Plains',40.967,-74.296],['Fairfield, Route 46',40.8836,-74.306]],HALL={label:'Borough Hall, 34 Chapel Hill Road',lat:40.9209,lon:-74.3044};
+const RB=[[40.850,-74.370],[41.000,-74.220]],RW=1700,LIMIT=120;   // Shorter wet stretches are usually bridges, so they are reported but not blocked.
+// Name, [gauge, level] pairs, street name, area [south, north, west, east], points on the road (US Census road lines)
+const HZ=[
+ ['Two Bridges Road',[['PINN4',19],['SIGN4',9]],/two bridges/i,[40.885,40.915,-74.300,-74.268],[[40.8991,-74.2753],[40.9024,-74.2804],[40.9048,-74.2841],[40.9080,-74.2856]]],
+ ['Lincoln Boulevard',[['SIGN4',8.5]],/lincoln b/i,[40.898,40.908,-74.280,-74.270],[[40.9037,-74.2739],[40.9052,-74.2764]]],
+ ['Fairfield Road, Fayette Avenue and Riveredge Road in Wayne',[['SIGN4',8.5]],/^(fairfield road|fayette|river ?edge|hobson|riverlawn)/i,[40.895,40.916,-74.274,-74.255],[[40.9116,-74.2668],[40.9103,-74.2679]]],
+ ['Horseneck Road in Fairfield',[['PINN4',19.5],['SIGN4',13]],/horseneck/i,[40.860,40.900,-74.365,-74.280],[]],
+ ['Route 46 in Wayne',[['PINN4',21],['LTFN4',9.5]],/US 46|route 46/i,[40.880,40.898,-74.285,-74.245],[]],
+ ['Route 23 near Pequannock',[['PPPN4',18.5]],/NJ 23|route 23/i,[40.925,40.965,-74.290,-74.260],[[40.9528,-74.2795],[40.9455,-74.2729],[40.9389,-74.2698]]],
+ ['Route 23 in Wayne',[['LTFN4',10.5]],/NJ 23|route 23/i,[40.884,40.925,-74.275,-74.240],[]],
+ ['Pequannock Avenue',[['PPPN4',17]],/pequannock av/i,[40.940,40.956,-74.290,-74.274],[[40.9468,-74.2797],[40.9498,-74.2789]]],
+ ['Riverside Drive in Wayne',[['LTFN4',9.5]],/riverside dr/i,[40.880,40.895,-74.270,-74.255],[[40.8866,-74.2627]]]];
+const sq=(la,lo,m=20)=>{const y=m/111195,x=m/84000,z=n=>+n.toFixed(5);return[[lo-x,la-y],[lo+x,la-y],[lo+x,la+y],[lo-x,la+y],[lo-x,la-y]].map(p=>p.map(z))};
+const dist=(a,b)=>Math.hypot((b[0]-a[0])*111195,(b[1]-a[1])*84000);
+function decode(t){let i=0,la=0,lo=0;const o=[];while(i<t.length){for(const k of[0,1]){let sh=0,v=0,b;do{b=t.charCodeAt(i++)-63;v|=(b&31)<<sh;sh+=5}while(b>=32);const d=v&1?~(v>>1):v>>1;k?lo+=d:la+=d}o.push([la/1e6,lo/1e6])}return o}
+let shuts=[];try{shuts=(JSON.parse(localStorage.lpfwShut||'[]')).filter(x=>Date.now()-x[2]<12*H)}catch{}
+const masks={};
+// Reads one flood map layer into memory as wet or dry for each point
+const mask=(i,id)=>masks[i+id]??=new Promise((ok,no)=>{const m=new Image,t=setTimeout(()=>no(Error('timeout')),45000);m.crossOrigin='anonymous';m.onerror=()=>{clearTimeout(t);no(Error('map'))};m.onload=()=>{clearTimeout(t);try{const w=m.naturalWidth,h=m.naturalHeight,c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(m,0,0);const d=q.getImageData(0,0,w,h).data,a=new Uint8Array(w*h);for(let k=0;k<a.length;k++)a[k]=d[k*4+3]>40?1:0;ok({w,h,a})}catch(e){no(e)}};m.src=fimUrl(i,id,RB,RW)}).catch(e=>{delete masks[i+id];throw e});
+const P0=merc(...RB[0]),P1=merc(...RB[1]);
+function isWet(ms,la,lo){const p=merc(la,lo);return ms.some(({w,h,a})=>{const x=Math.floor((p[0]-P0[0])/(P1[0]-P0[0])*w),y=Math.floor((P1[1]-p[1])/(P1[1]-P0[1])*h);if(x<1||y<1||x>=w-1||y>=h-1)return false;let n=0;for(let j=-1;j<2;j++)for(let k=-1;k<2;k++)n+=a[(y+j)*w+x+k];return n>=4})}
+function wetRuns(pts,ms){const out=[];let d=0,run=null;const end=()=>{if(run&&run.d1-run.d0>12)out.push(run);run=null};
+ for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k],l=dist(a,b),n=Math.max(1,Math.ceil(l/9));for(let j=0;j<n;j++){const f=j/n,p=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];if(isWet(ms,...p)){run??={d0:d+l*f,p:[]};run.d1=d+l*f;run.p.push(p)}else end()}d+=l}end();return out}
+async function route(from,to,bad){
+ const q={locations:[{lat:from.lat,lon:from.lon},{lat:to.lat,lon:to.lon}],costing:'auto',units:'miles',language:es?'es-ES':'en-US'};if(bad.length)q.exclude_polygons=bad;
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+ try{const j=await(await fetch('https://valhalla1.openstreetmap.de/route?json='+encodeURIComponent(JSON.stringify(q)),{signal:c.signal})).json();
+  if(j.error_code===442||j.error_code===171||j.error_code===170)return null;if(!j.trip)throw Error(j.error||'router');
+  const g=j.trip.legs[0];return{pts:decode(g.shape),man:g.maneuvers,mi:j.trip.summary.length,min:Math.round(j.trip.summary.time/60)}}finally{clearTimeout(t)}
+}
+let rrun=0,rlast=null,rmapo=null,rdraw=null,shutting=false,toPlace=null;
+const say=(c,h,x)=>`<div class="verdict" data-c="${c}"><h3>${h}</h3><p>${x}</p></div>`;
+async function ways(from){
+ const me=++rrun,box=$('rans'),to=$('rd').value==='home'&&home?home:$('rd').value==='spot'&&toPlace?toPlace:HALL;rlast=from;rdraw?.clearLayers();
+ if(sample){box.innerHTML=say('action','Routes work once this file is on a website','This preview can\'t reach the map services.');return}
+ box.innerHTML='<div class="verdict"><h3>Checking roads against the flood map</h3><p>This can take up to 30 seconds.</p></div>';
+ const lv={};for(const i of T['Lincoln Park'][2]){const g=look(i);if(!g.now||g.old||!g.f.length){if(i!=='LTFN4'){box.innerHTML=say('action','Can\'t check routes right now','A current river level or forecast is missing. Call police at 973-694-5533 or check 511NJ.');return}continue}lv[i]=Math.max(g.now[1],...g.f.filter(p=>p[0]<=clock()+12*H).map(p=>p[1]))}
+ try{
+  const ms=[],pics=[];await Promise.all(RFM.map(async i=>{const{a}=await layers(i);if(lv[i]<a[0].lv-1)return;const x=a.find(x=>x.lv>=lv[i]-.05)||a.at(-1);ms.push(await mask(i,x.id));pics.push([i,x.id])}));
+  if(me!==rrun)return;rmapPics=pics;
+  if(isWet(ms,to.lat,to.lon)){box.innerHTML=say('major','Your destination is inside the mapped flood area','No route can avoid the water there. Don\'t try to drive in. Call police at 973-694-5533, or 911 if someone is in danger.');drawRoute(null,pics);return}
+  const hz=HZ.filter(h=>h[1].some(([i,l])=>lv[i]>=l-.05)),bad=[...hz.flatMap(h=>h[4].map(p=>sq(...p))),...shuts.map(p=>sq(p[0],p[1],25))];
+  let ok=null,none=false,first=null;
+  for(let n=0;n<10&&bad.length<=60;n++){
+   const t=await route(from,to,bad);if(me!==rrun)return;if(!t){none=true;break}
+   const runs=wetRuns(t.pts,ms),long=runs.filter(x=>x.d1-x.d0>LIMIT),add=[];
+   for(const x of long)for(let k=2,st=Math.max(3,Math.ceil(x.p.length/4));k<x.p.length;k+=st)add.push(sq(...x.p[k]));
+   for(const m of t.man)for(const h of hz)if((m.street_names||[]).concat(m.begin_street_names||[]).some(x=>h[2].test(x))){const p=t.pts.slice(m.begin_shape_index,m.end_shape_index+1).filter(([a,b])=>a>h[3][0]&&a<h[3][1]&&b>h[3][2]&&b<h[3][3]);let z=null;for(const q of p)if(!z||dist(z,q)>300){add.push(sq(...q));z=q}}
+   if(!add.length){ok={...t,short:runs.length};break}first??=t;bad.push(...add);
+   await new Promise(q=>setTimeout(q,250));
+  }
+  if(me!==rrun)return;
+  const names=hz.length?`<p>Treated as closed at these river levels: ${hz.map(h=>`<span>${esc(h[0])}</span>`).join(', ')}.</p>`:'';
+  if(!ok){box.innerHTML=say('major','No way in found that avoids the mapped flooding',`${none?'Every road route from there crosses water, a road listed as closed, or one you marked.':'Each route tried still crossed water.'} Don't try to drive in. Call police at 973-694-5533.`)+names;drawRoute(null,pics);return}
+  const way=[...ok.man].filter(m=>m.length>.35).sort((a,b)=>b.length-a.length).slice(0,3).sort((a,b)=>a.begin_shape_index-b.begin_shape_index).map(m=>ok.pts[(m.begin_shape_index+m.end_shape_index)>>1].map(x=>x.toFixed(5)).join(','));
+  const url=`https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lon}&destination=${to.lat},${to.lon}&travelmode=driving${way.length?'&waypoints='+encodeURIComponent(way.join('|')):''}`;
+  box.innerHTML=`<div class="verdict" data-c="${ok.short?'action':'none'}"><h3>${ok.short?'Route found, with water close to the road':'Route found around the mapped flooding'}</h3><p>${ok.mi.toFixed(1)} miles, about ${ok.min} minutes with no traffic. Checked at ${hm(Date.now())}.</p>${ok.short?`<p>It crosses mapped water at ${ok.short} short ${ok.short===1?'spot':'spots'}. These are usually bridges, but could be a flooded dip. Turn around if you see water.</p>`:''}${first?'<p>The usual way from there is flooded or listed as closed, so this goes around it.</p>':''}<p><strong>Not confirmed open.</strong> Call police at 973-694-5533 before you go.</p></div><div class="go"><a class="btn" id="gm" href="${esc(url)}" target="_blank" rel="noopener">Open in Google Maps</a><a class="btn alt" href="tel:+19736945533">Call police</a></div><p class="small">Google may change the route. If it does, follow the steps here instead.</p><ol data-en>${ok.man.map(m=>`<li>${esc(m.instruction)}${m.length>=.1?` <small>${m.length.toFixed(1)} mi</small>`:''}</li>`).join('')}</ol>${names}`;
+  box._at=Date.now();drawRoute(ok,pics);
+ }catch(e){console.warn(e);if(me===rrun)box.innerHTML=say('action','The route check didn\'t finish','A map or routing service isn\'t responding, so there is no answer either way. Call police at 973-694-5533 or check 511NJ.')}
+}
+let rmapPics=[];
+async function startWays(){try{await leaf()}catch{return noMap('rmap')}
+ rmapo=L.map('rmap',{scrollWheelZoom:false,maxZoom:18,minZoom:11}).setView([40.92,-74.30],12);tiles('USGSTopo').addTo(rmapo);rdraw=L.layerGroup().addTo(rmapo);rmapo.shut=L.layerGroup().addTo(rmapo);
+ rmapo.on('click',e=>{if(!shutting)return;shuts.push([+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5),Date.now()]);shutting=false;$('shut').textContent='Mark a closed road';keep();if(rlast)ways(rlast)});keep()}
+function keep(){try{localStorage.lpfwShut=JSON.stringify(shuts)}catch{}$('unshut').hidden=!shuts.length;if(!rmapo)return;rmapo.shut.clearLayers();shuts.forEach(p=>L.circleMarker([p[0],p[1]],{radius:10,color:'#fff',weight:3,fillColor:'#d8262c',fillOpacity:1}).addTo(rmapo.shut).bindTooltip('Closed, marked by you'))}
+function drawRoute(t,pics){if(!rmapo)return;rdraw.clearLayers();for(const[i,id]of pics)L.imageOverlay(fimUrl(i,id,RB,RW),RB,{opacity:.65,className:'water'}).addTo(rdraw);if(!t)return;L.polyline(t.pts,{color:'#fff',weight:10}).addTo(rdraw);const l=L.polyline(t.pts,{color:'#d1246b',weight:6}).addTo(rdraw);rmapo.fitBounds(l.getBounds(),{padding:[24,24]})}
+$('shut').onclick=()=>{shutting=!shutting;$('shut').textContent=shutting?'Now tap the closed road on the map':'Mark a closed road'};
+$('unshut').onclick=()=>{shuts=[];keep();if(rlast)ways(rlast)};
+function dest(){const v=$('rd').value;$('rd').innerHTML=`<option value="hall">To Borough Hall</option>${home&&inLP(home)?'<option value="home">To my house</option>':''}${toPlace?'<option value="spot">To the address I checked</option>':''}`;$('rd').value=[...$('rd').options].some(o=>o.value===v)?v:home&&inLP(home)?'home':'hall'}
+function goTo(p){if(p===home)dest(),$('rd').value='home';else{toPlace=p;dest();$('rd').value='spot'}$('wayin').hidden=false;$('wayin').scrollIntoView({block:'start'})}
+$('pre').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[b.dataset.p];for(const x of $('pre').children)x.setAttribute('aria-pressed',x===b);ways({lat:p[1],lon:p[2]})};
+$('rd').onchange=()=>{if(rlast)ways(rlast)};
+$('rf').onsubmit=async e=>{e.preventDefault();let q=$('ro').value.trim();if(!q)return;for(const x of $('pre').children)x.setAttribute('aria-pressed',false);if(!/\bnj\b|new jersey|\d{5}$/i.test(q))q+=', NJ';const me=++rrun;
+ try{const c=(await get(`https://geo.nj.gov/arcgis/rest/services/Tasks/NJ_Geocode/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(q)}&outSR=4326&maxLocations=3&f=json`)).candidates?.[0];if(me!==rrun)return;if(!c||c.score<80)throw 0;ways({lat:c.location.y,lon:c.location.x})}
+ catch(x){if(me===rrun)$('rans').innerHTML=say('action','That address wasn\'t found','Add the town name, or pick one of the starting points above.')}};
+$('rhere').onclick=()=>{const no=()=>{$('rans').innerHTML=say('action','Location isn\'t available','Type an address, or pick one of the starting points above.')};navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ways({lat:p.coords.latitude,lon:p.coords.longitude}),no,{enableHighAccuracy:true,timeout:15000}):no()};
+dest();
+// A route older than 30 minutes is withdrawn.
+const stale=()=>{const b=$('rans');if(b._at&&Date.now()-b._at>18e5){b._at=0;b.innerHTML=say('action','This route check has expired','River levels may have changed. Pick your starting point again.');rdraw?.clearLayers()}};
+
+// ---------- Spanish ----------
+// Translates the page's own words after they are drawn. Text marked data-en (official statements, addresses, router steps) is left alone.
+const ES=es?{
+'Showing':'Mostrando','Winter Weather Advisory':'Aviso de tiempo invernal','Winter Storm Warning':'Alerta de tormenta de nieve','Winter Storm Watch':'Vigilancia de tormenta de nieve','Ice Storm Warning':'Alerta de tormenta de hielo','Wind Advisory':'Aviso de viento','High Wind Warning':'Alerta de viento fuerte','High Wind Watch':'Vigilancia de viento fuerte','Cold Weather Advisory':'Aviso de frío','Extreme Cold Warning':'Alerta de frío extremo','Heat Advisory':'Aviso de calor','Extreme Heat Warning':'Alerta de calor extremo','Severe Thunderstorm Warning':'Alerta de tormenta severa','Severe Thunderstorm Watch':'Vigilancia de tormenta severa','Tornado Warning':'Alerta de tornado','Tornado Watch':'Vigilancia de tornado','Dense Fog Advisory':'Aviso de niebla densa','All of Morris County':'Todo el condado de Morris','All rivers':'Todos los ríos','Orders from police, your town and the Weather Service come first.':'Las órdenes de la policía, de su municipio y del Servicio Meteorológico van primero.','973-694-5533 Lincoln Park Police':'973-694-5533 Policía de Lincoln Park','Get county alerts':'Alertas del condado',
+'Around Morris County':'En el condado de Morris','Every river gauge':'Todos los medidores de ríos','Tap one for its chart, forecast and past floods.':'Toque uno para ver su gráfica, pronóstico e inundaciones pasadas.','Weather from the hills to the valley':'El tiempo, de las colinas al valle','High and low, with the best chance of rain or snow over about the next 24 hours.':'Máxima y mínima, con la mayor probabilidad de lluvia o nieve en unas 24 horas.',"River readings haven't loaded.":'Las lecturas de los ríos no han cargado.','None is forecast to reach a higher flood level.':'No se pronostica que ninguno llegue a un nivel mayor.','easing':'bajando','no forecast':'sin pronóstico','Old reading':'Lectura vieja','Not loading':'No carga','No flooding':'Sin inundación','Near flood stage':'Cerca del nivel de inundación','Minor flooding':'Inundación menor','Moderate flooding':'Inundación moderada','Major flooding':'Inundación mayor',
+'For Morristown, near the middle of the county.':'Para Morristown, cerca del centro del condado.','Pick your town at the top for its own forecast.':'Elija su pueblo arriba para ver su pronóstico.','Example weather for Lincoln Park.':'Tiempo de ejemplo para Lincoln Park.','All of them are listed below.':'Todos aparecen abajo.','No forecast is made here.':'Aquí no se hace pronóstico.','This is the county as a whole.':'Esto es el condado en general.','A flood alert is active in the county':'Hay una alerta de inundación en el condado','A weather alert is active':'Hay una alerta del tiempo','No flood or weather alerts are active for Morris County.':'No hay alertas de inundación ni del tiempo para el condado de Morris.',
+"Forecast accuracy hasn't been measured for this gauge.":'No se ha medido la precisión del pronóstico en este medidor.','The Weather Service makes no forecast for this gauge.':'El Servicio Meteorológico no hace pronóstico para este medidor.','County and nearby':'El condado y alrededores','Call local police or check 511NJ before you go.':'Llame a la policía local o consulte 511NJ antes de salir.',"That doesn't mean roads there stay dry.":'Eso no significa que las calles de allí queden secas.','Rain on its way':'Lluvia que viene','Rain over the county, next 7 days':'Lluvia en el condado, próximos 7 días','Forecast from NOAA for Morris County and the hills that feed its rivers.':'Pronóstico de NOAA para el condado de Morris y las colinas que alimentan sus ríos.',
+"Compares one address with the government's flood maps at up to 16 river levels, then with the river now and its forecast peak.":'Compara una dirección con los mapas de inundación del gobierno a hasta 16 niveles del río, y luego con el río ahora y su pico pronosticado.','Street address and town':'Dirección y pueblo','They cover parts of the Passaic, Pompton and Pequannock rivers only, and leave out small brooks, storm drains, sump failures and ice jams.':'Solo cubren partes de los ríos Passaic, Pompton y Pequannock, y no incluyen arroyos pequeños, desagües, fallas de bombas ni atascos de hielo.','Checking the flood maps':'Revisando los mapas de inundación','This can take 15 seconds.':'Puede tardar 15 segundos.','Try the house number, street and town, or tap your home on the map below.':'Pruebe con el número, la calle y el pueblo, o toque su casa en el mapa de abajo.','No river water is mapped here':'El mapa no muestra agua de río aquí',"It doesn't mark where its coverage ends, so this may only mean the spot isn't covered.":'No indica dónde termina su cobertura, así que quizá el lugar simplemente no está cubierto.','Your basement, a nearby brook and storm drains can flood first.':'Su sótano, un arroyo cercano y los desagües pueden inundarse antes.','Not run by Morris County, any town, NOAA or USGS.':'No la maneja el condado de Morris, ningún municipio, NOAA ni USGS.','Whippany River at Morristown':'Río Whippany en Morristown','Weather around the county (Weather Service)':'El tiempo en el condado (Servicio Meteorológico)','Get borough alerts':'Alertas del municipio','Ways in':'Cómo entrar','My address':'Mi dirección','Flood map':'Mapa de inundación','Weather':'El tiempo','Rivers':'Ríos','Roads':'Calles',
+'Loading weather':'Cargando el tiempo','Loading':'Cargando','Checking the rivers':'Revisando los ríos',"If this message stays, live data couldn't load.":'Si este mensaje no desaparece, los datos en vivo no cargaron.',"That doesn't mean there is no risk.":'Eso no significa que no haya riesgo.',
+'Water shows the level now.':'El agua muestra el nivel actual.','The dashed line is the highest level still forecast.':'La línea punteada es el nivel más alto que aún se pronostica.',
+'Never drive through floodwater or around a barricade.':'Nunca conduzca por agua de inundación ni pase una barricada.','This page is unofficial.':'Esta página no es oficial.','Orders from police, the borough and the Weather Service come first.':'Las órdenes de la policía, del municipio y del Servicio Meteorológico van primero.',
+'911 Life in danger':'911 Vida en peligro','973-694-5533 Police':'973-694-5533 Policía','Get borough alerts':'Alertas del municipio','511NJ road closures':'511NJ cierres de calles','Loading official warnings.':'Cargando avisos oficiales.',
+"Official warnings didn't load.":'Los avisos oficiales no cargaron.',"Official warnings can't be confirmed right now.":'No se pueden confirmar los avisos oficiales en este momento.','Check the Weather Service':'Consulte el Servicio Meteorológico','No flood warnings, watches or advisories are active for this area.':'No hay avisos ni vigilancias de inundación activos para esta zona.',
+'My house':'Mi casa','Find a way home':'Buscar cómo llegar a casa','Remove my house':'Quitar mi casa','Save as my house':'Guardar como mi casa','Find a way there':'Buscar cómo llegar',
+'Ways into Lincoln Park':'Cómo entrar a Lincoln Park',"Finds a route around roads that are under water on NOAA's flood map, or that the Weather Service lists as closed at today's river level.":'Busca una ruta que evite las calles cubiertas de agua en el mapa de NOAA o que el Servicio Meteorológico da por cerradas con el nivel actual del río.','Roads expected to flood in the next 12 hours count as closed.':'Las calles que se inundarían en las próximas 12 horas cuentan como cerradas.',
+"This page can't see barricades or live closures.":'Esta página no puede ver barricadas ni cierres en vivo.','Call police at 973-694-5533 before you go.':'Llame a la policía al 973-694-5533 antes de salir.','If you meet water, turn around.':'Si encuentra agua, dé la vuelta.','Coming from':'Vengo desde','Or a New Jersey address':'O una dirección de Nueva Jersey','Starting address':'Dirección de salida','Going to':'Destino','Find a way in':'Buscar cómo entrar','Start from my location':'Salir desde mi ubicación','To Borough Hall':'Al Borough Hall','To my house':'A mi casa','To the address I checked':'A la dirección que revisé',
+'Mark a closed road':'Marcar una calle cerrada','Now tap the closed road on the map':'Ahora toque la calle cerrada en el mapa','Clear my closed roads':'Borrar mis calles cerradas','Heard that a road is closed?':'¿Sabe de una calle cerrada?','Mark it, and routes will go around it.':'Márquela y las rutas la evitarán.','Marks stay on this device for 12 hours.':'Las marcas quedan en este dispositivo por 12 horas.','Closed, marked by you':'Cerrada, marcada por usted',
+'Routes work once this file is on a website':'Las rutas funcionan cuando este archivo está en un sitio web',"This preview can't reach the map services.":'Esta vista previa no puede conectarse a los mapas.','Checking roads against the flood map':'Comparando las calles con el mapa de inundación','This can take up to 30 seconds.':'Puede tardar hasta 30 segundos.',"Can't check routes right now":'No se pueden revisar las rutas ahora','A current river level or forecast is missing.':'Falta un nivel actual o un pronóstico del río.','Call police at 973-694-5533 or check 511NJ.':'Llame a la policía al 973-694-5533 o consulte 511NJ.',
+'Your destination is inside the mapped flood area':'Su destino está dentro de la zona inundada del mapa','No route can avoid the water there.':'Ninguna ruta puede evitar el agua allí.',"Don't try to drive in.":'No intente entrar en carro.','Call police at 973-694-5533, or 911 if someone is in danger.':'Llame a la policía al 973-694-5533, o al 911 si alguien está en peligro.','No way in found that avoids the mapped flooding':'No se encontró una entrada que evite la inundación del mapa','Every road route from there crosses water, a road listed as closed, or one you marked.':'Todas las rutas desde allí cruzan agua, una calle dada por cerrada o una que usted marcó.','Each route tried still crossed water.':'Todas las rutas probadas cruzaban agua.','Call police at 973-694-5533.':'Llame a la policía al 973-694-5533.',
+'Route found, with water close to the road':'Ruta encontrada, con agua cerca de la calle','Route found around the mapped flooding':'Ruta encontrada que evita la inundación del mapa','These are usually bridges, but could be a flooded dip.':'Suelen ser puentes, pero podría ser un tramo bajo inundado.','Turn around if you see water.':'Dé la vuelta si ve agua.','The usual way from there is flooded or listed as closed, so this goes around it.':'El camino habitual desde allí está inundado o dado por cerrado, así que esta ruta lo evita.','Not confirmed open.':'No está confirmado que esté abierta.','Open in Google Maps':'Abrir en Google Maps','Call police':'Llamar a la policía','Google may change the route.':'Google puede cambiar la ruta.','If it does, follow the steps here instead.':'Si lo hace, siga estos pasos.',"The route check didn't finish":'La revisión de la ruta no terminó',"A map or routing service isn't responding, so there is no answer either way.":'Un servicio de mapas o rutas no responde, así que no hay una respuesta.','This route check has expired':'Esta revisión de ruta ya venció','River levels may have changed.':'Los niveles del río pueden haber cambiado.','Pick your starting point again.':'Elija de nuevo su punto de salida.','Add the town name, or pick one of the starting points above.':'Agregue el nombre del pueblo o elija uno de los puntos de salida.','Type an address, or pick one of the starting points above.':'Escriba una dirección o elija uno de los puntos de salida.','Treated as closed at these river levels:':'Tratadas como cerradas con estos niveles del río:',
+'Fairfield Road, Fayette Avenue and Riveredge Road in Wayne':'Fairfield Road, Fayette Avenue y Riveredge Road en Wayne','Horseneck Road in Fairfield':'Horseneck Road en Fairfield','Route 46 in Wayne':'Route 46 en Wayne','Route 23 near Pequannock':'Route 23 cerca de Pequannock','Route 23 in Wayne':'Route 23 en Wayne','Riverside Drive in Wayne':'Riverside Drive en Wayne',
+'Loading weather.':'Cargando el tiempo.','Radar':'Radar','Rain and snow over the past 50 minutes.':'Lluvia y nieve de los últimos 50 minutos.','Radar: latest image.':'Radar: última imagen.','Pause':'Pausar','Play':'Reproducir','Dry for the next 24 hours':'Seco en las próximas 24 horas','Standing water and wet roads can ice over.':'El agua estancada y las calles mojadas pueden congelarse.',"It's at or below freezing.":'La temperatura está en el punto de congelación o por debajo.','Standing water and wet roads can be icy.':'Puede haber hielo en el agua estancada y las calles mojadas.','Calm wind.':'Viento en calma.','Current reading missing, so this is the forecast.':'Falta la lectura actual, así que este es el pronóstico.',"Weather isn't loading":'El tiempo no carga',"Weather isn't loading right now.":'El tiempo no carga en este momento.','Now':'Ahora','Today':'Hoy',
+'Mostly Cloudy':'Mayormente nublado','Partly Cloudy':'Parcialmente nublado','Cloudy':'Nublado','Overcast':'Cubierto','Clear':'Despejado','Mostly Clear':'Mayormente despejado','Fair':'Despejado','Sunny':'Soleado','Mostly Sunny':'Mayormente soleado','Partly Sunny':'Parcialmente soleado','A Few Clouds':'Pocas nubes','Light Rain':'Lluvia ligera','Rain':'Lluvia','Heavy Rain':'Lluvia fuerte','Light Snow':'Nieve ligera','Snow':'Nieve','Heavy Snow':'Nieve fuerte','Fog':'Niebla','Fog/Mist':'Niebla','Light Drizzle':'Llovizna',
+'Will it reach my address?':'¿Llegará a mi dirección?',"Compares one address with the government's flood maps at 16 river levels, then with the river now and its forecast peak.":'Compara una dirección con los mapas de inundación del gobierno a 16 niveles del río, y luego con el río ahora y su pico pronosticado.','Street address, Lincoln Park':'Dirección, Lincoln Park','Street address':'Dirección','Check':'Revisar','Use my location':'Usar mi ubicación',"Your address goes to the state's address lookup, and its location to NOAA, USGS and FEMA.":'Su dirección se envía al buscador del estado, y su ubicación a NOAA, USGS y FEMA.',"It's saved only on this phone or computer, and only if you tap Save.":'Se guarda solo en este teléfono o computadora, y solo si toca Guardar.',
+'Tap any spot to check it.':'Toque cualquier punto para revisarlo.','Next 3 days':'Próximos 3 días','Pick a level':'Elegir un nivel','River gauge':'Medidor del río','These are computer models of river flooding.':'Son modelos por computadora de la inundación de los ríos.','They leave out Beaver Dam Brook, storm drains, sump failures and ice jams.':'No incluyen Beaver Dam Brook, los desagües, las fallas de bombas ni los atascos de hielo.',"The map couldn't load.":'El mapa no cargó.','The flood map loads once this file is on a website.':'El mapa carga cuando este archivo está en un sitio web.','Colored areas are where NOAA maps water.':'Las zonas de color son donde NOAA muestra agua.','The rivers are below the lowest mapped flood level.':'Los ríos están por debajo del nivel más bajo del mapa.',"Part of the flood map didn't load.":'Parte del mapa no cargó.',"Missing color doesn't mean dry.":'La falta de color no significa que esté seco.','No current forecast':'Sin pronóstico actual','Street map':'Mapa de calles','Aerial photo':'Foto aérea',
+'Checking 48 flood maps':'Revisando 48 mapas de inundación','This takes about 10 seconds.':'Tarda unos 10 segundos.','Finding the address':'Buscando la dirección',"That address wasn't found":'No se encontró esa dirección',"The address lookup isn't responding":'El buscador de direcciones no responde','Lookups only work once this file is on a website.':'La búsqueda solo funciona cuando este archivo está en un sitio web.','Try the house number and street name, or tap your home on the map below.':'Pruebe con el número y la calle, o toque su casa en el mapa de abajo.',"Location isn't available":'La ubicación no está disponible','Type your address, or tap your home on the map below.':'Escriba su dirección o toque su casa en el mapa de abajo.',
+"Can't compare with the river right now":'No se puede comparar con el río ahora','The current reading is missing or old.':'La lectura actual falta o es vieja.','The flood map shows water here at the current river level':'El mapa muestra agua aquí con el nivel actual del río','The flood map shows water here at the forecast peak':'El mapa muestra agua aquí en el pico pronosticado','This is on the edge.':'Está en el límite.','Water could reach here':'El agua podría llegar aquí','That is between the two mapped levels.':'Eso está entre los dos niveles del mapa.',"Can't confirm: the forecast is missing":'No se puede confirmar: falta el pronóstico','Dry on the map, but close':'Seco en el mapa, pero cerca','Not reached at the forecast peak':'El agua no llega en el pico pronosticado',"The flood maps didn't fully load":'Los mapas no cargaron por completo',"One or more maps failed, so this can't say whether the spot is at risk.":'Falló uno o más mapas, así que no se puede decir si el lugar está en riesgo.','Try again in a minute.':'Intente de nuevo en un minuto.','Not reached on the river flood maps':'El agua no llega en los mapas de los ríos','Outside the river flood maps':'Fuera de los mapas de los ríos',"The Weather Service maps don't cover this spot, so there is no answer either way.":'Los mapas del Servicio Meteorológico no cubren este lugar, así que no hay una respuesta.','Check the FEMA zone below.':'Vea la zona de FEMA abajo.','This is a model of river water only.':'Este modelo solo incluye el agua de los ríos.','Your basement, the brook and storm drains can flood first.':'Su sótano, el arroyo y los desagües pueden inundarse antes.',"If you're told to leave, go.":'Si le dicen que salga, salga.','Not available':'No disponible','Ground height above sea level':'Altura del terreno sobre el nivel del mar','FEMA flood insurance zone':'Zona de seguro de inundación de FEMA','Look it up at FEMA':'Consultar en FEMA','Floodway, the highest-risk zone':'Cauce de inundación, la zona de mayor riesgo','Moderate-risk zone':'Zona de riesgo moderado','Lower-risk zone':'Zona de menor riesgo',
+'Against past floods':'Frente a inundaciones pasadas','Would past floods have reached it?':'¿Habrían llegado las inundaciones pasadas?',"What the flood map shows at each flood's recorded river level.":'Lo que muestra el mapa con el nivel registrado en cada inundación.',"It isn't a record of what happened there.":'No es un registro de lo que pasó allí.','Water here':'Agua aquí','On the edge':'En el límite','Dry':'Seco','No full record':'Sin registro completo',
+'What happens next':'Lo que viene',"Times are read between the Weather Service's six-hour forecast steps, so treat them as approximate.":'Las horas se calculan entre los pasos de seis horas del pronóstico, así que son aproximadas.','No river is forecast to cross a flood level.':'No se pronostica que ningún río cruce un nivel de inundación.',"The forecast isn't available.":'El pronóstico no está disponible.',
+'River levels and forecast':'Niveles y pronóstico de los ríos','Solid line: measured.':'Línea continua: medido.','How far to trust the forecast':'Qué tan confiable es el pronóstico','Checked against what the rivers did, December 24 to 29, 2026.':'Comparado con lo que hicieron los ríos del 24 al 29 de diciembre de 2026.','One flood is a small sample.':'Una sola inundación es una muestra pequeña.','Gauge':'Medidor','Next 24 hours':'Próximas 24 horas','24 to 48 hours':'De 24 a 48 horas','Pompton forecasts ran low: the river came in higher than forecast, once by 2.3 ft.':'Los pronósticos del Pompton quedaron cortos: el río subió más de lo previsto, una vez por 2.3 pies.','Passaic forecasts were much closer.':'Los del Passaic fueron mucho más precisos.',"Shading: how far off forecasts here typically were in this December's flood.":'Sombra: cuánto fallaron normalmente los pronósticos aquí en la inundación de este diciembre.','No current forecast for this gauge.':'No hay pronóstico actual para este medidor.',"Past floods haven't loaded.":'Las inundaciones pasadas no han cargado.','This week':'Esta semana','No reading':'Sin lectura','Minor':'Menor','Moderate':'Moderada','Major':'Mayor','Watch':'Atención','feet':'pies','rising':'subiendo','falling':'bajando','steady':'estable','old reading':'lectura vieja','no trend':'sin tendencia',
+'Roads and areas that flood':'Calles y zonas que se inundan','What the Weather Service says floods at each river level, in its own words.':'Lo que el Servicio Meteorológico dice que se inunda con cada nivel del río, en sus propias palabras (en inglés).','These are not confirmed closures.':'No son cierres confirmados.','Call police or check 511NJ before you go.':'Llame a la policía o consulte 511NJ antes de salir.','All nearby towns':'Todos los pueblos cercanos','River is at this level now':'El río ya está a este nivel','Forecast to reach this level':'Se pronostica que llegará a este nivel','Not forecast in the next 3 days':'No se pronostica en los próximos 3 días','reading is old':'lectura vieja',"The Weather Service list hasn't loaded.":'La lista del Servicio Meteorológico no ha cargado.',
+'Water still on its way':'Agua que aún viene en camino','Rivers upstream drain past Lincoln Park.':'Los ríos de arriba desaguan por Lincoln Park.','When they fall, relief follows here later.':'Cuando bajan, el alivio llega aquí después.','They drain past Lincoln Park, so changes there show up here later.':'Desaguan por Lincoln Park, así que los cambios de allá se notan aquí después.','Feeds the Pompton River':'Alimentan el río Pompton','Feeds the Passaic River':'Alimentan el río Passaic','In and beside town':'En el pueblo y al lado','trend not available':'tendencia no disponible','steady over 6 hours':'estable en 6 horas','near flood stage':'cerca del nivel de inundación','minor flooding':'inundación menor','moderate flooding':'inundación moderada','major flooding':'inundación mayor','no flooding':'sin inundación','below flood stage':'bajo el nivel de inundación','No flood stage set':'Sin nivel de inundación definido','Rain over the hills upstream, next 7 days':'Lluvia en las colinas de arriba, próximos 7 días','Forecast from NOAA for the hills that feed both rivers.':'Pronóstico de NOAA para las colinas que alimentan los dos ríos.',"The rain forecast hasn't loaded.":'El pronóstico de lluvia no ha cargado.','Little or none':'Poca o nada',
+'Ramapo below Pompton Lakes Dam':'Ramapo, bajo la represa de Pompton Lakes','Wanaque River below the reservoir':'Río Wanaque, bajo el embalse','Rockaway River below Boonton':'Río Rockaway, bajo Boonton','Passaic above Beatties Dam':'Passaic, arriba de Beatties Dam','Beaver Dam Brook':'Beaver Dam Brook',
+'River cameras':'Cámaras del río','One photo about every hour from USGS.':'Una foto cada hora, más o menos, de USGS.','Not live video.':'No es video en vivo.','Checking the time':'Revisando la hora','This photo is old.':'Esta foto es vieja.',"Time not confirmed.":'Hora no confirmada.',"Check the photo's own stamp.":'Vea la hora impresa en la foto.',"Photo isn't loading.":'La foto no carga.',"That doesn't mean the river is safe.":'Eso no significa que el río sea seguro.',
+'Is this data current?':'¿Están al día estos datos?',"The page rechecks every 10 minutes while it's open.":'La página se actualiza cada 10 minutos mientras está abierta.','A source that fails is marked here, and its last values keep their old times.':'Si una fuente falla, se marca aquí y sus últimos valores conservan su hora.','River readings (USGS)':'Lecturas de los ríos (USGS)','River forecasts (Weather Service)':'Pronósticos de los ríos (Servicio Meteorológico)','Flood stages, impacts and past floods (NOAA)':'Niveles, impactos e inundaciones pasadas (NOAA)','Official warnings (Weather Service)':'Avisos oficiales (Servicio Meteorológico)','Upstream rivers (USGS)':'Ríos de arriba (USGS)','Upstream flood status (NOAA)':'Estado de los ríos de arriba (NOAA)','Seven-day rain forecast (NOAA)':'Pronóstico de lluvia de siete días (NOAA)','Weather (Weather Service)':'El tiempo (Servicio Meteorológico)','Not loading':'No carga','Example':'Ejemplo',"Keep it handy: open your browser's share or menu button and choose Add to Home Screen.":'Téngala a mano: abra el menú o el botón de compartir del navegador y elija Agregar a la pantalla de inicio.','If your signal drops, it shows the last levels it loaded, with their times.':'Si pierde la señal, muestra los últimos niveles que cargó, con su hora.',
+'Unofficial and made by a resident.':'No oficial, hecha por un residente.','Not run by the borough, NOAA or USGS.':'No la administran el municipio, NOAA ni USGS.','River readings are provisional and can be corrected later.':'Las lecturas de los ríos son provisionales y pueden corregirse después.','Routes use OpenStreetMap data and the FOSSGIS Valhalla server.':'Las rutas usan datos de OpenStreetMap y el servidor Valhalla de FOSSGIS.','Radar images come from the Weather Service through Iowa State University.':'Las imágenes de radar son del Servicio Meteorológico, por medio de Iowa State University.',"Inspired by Bobby Duncan's":'Inspirada en la página de Bobby Duncan,',", which also has neighbors' street reports.":', que también tiene reportes de vecinos.','More:':'Más:','NOAA river forecasts':'Pronósticos de ríos de NOAA','borough flood information':'información del municipio','Morris County alerts':'alertas del condado de Morris','FEMA flood maps':'mapas de inundación de FEMA',
+"Live river data isn't loading":'Los datos de los ríos no cargan','Live river readings are missing':'Faltan las lecturas de los ríos','A flood alert is active':'Hay una alerta de inundación activa',"Can't confirm the forecast right now":'No se puede confirmar el pronóstico ahora','Rivers are high, but no flooding is forecast':'Los ríos están altos, pero no se pronostica inundación','No river flooding is forecast':'No se pronostica inundación de los ríos','Forecast to ease from here.':'Se pronostica que bajará desde ahora.','The forecast had it easing by now, so watch this one.':'El pronóstico decía que ya estaría bajando, así que hay que vigilarlo.','No current forecast.':'Sin pronóstico actual.',"NOAA's river page":'la página de ríos de NOAA','and call 911 in danger.':'y llame al 911 si hay peligro.','Example only, not live.':'Solo un ejemplo, no en vivo.','Saved Tue, Dec 29: rivers about 8 AM, weather about 11 AM.':'Guardado el martes 29 de diciembre: ríos hacia las 8 AM, tiempo hacia las 11 AM.','Live levels load once this file is on a website.':'Los niveles en vivo cargan cuando este archivo está en un sitio web.','Flood Warning':'Aviso de inundación','Flood Watch':'Vigilancia de inundación','Flood Advisory':'Advertencia de inundación','Flash Flood Warning':'Aviso de inundación repentina','Flash Flood Watch':'Vigilancia de inundación repentina','official warnings':'avisos oficiales','Sections':'Secciones','Day view':'Vista de día','Space view':'Vista espacial','Hours from now':'Horas desde ahora','River level chart':'Gráfica del nivel del río','minor':'menor','moderate':'moderada','major':'mayor','north':'norte','northeast':'noreste','east':'este','southeast':'sureste','south':'sur','southwest':'suroeste','west':'oeste','northwest':'noroeste'}:{};
+const w=x=>ES[x]??x,WHEN=x=>x.replace(/\btonight\b/,'esta noche').replace(/\btoday\b/,'hoy');
+const RX=es?[
+ [/^(Minor|Moderate|Major) flooding now, (moderate|major) forecast(?: by about (.+))?$/,(m,a,b,t)=>`Inundación ${w(a).toLowerCase()} ahora, ${w(b)} pronosticada${t?' hacia las '+WHEN(t):''}`],
+ [/^(Minor|Moderate|Major) flooding forecast on the (.+?)(?: by about (.+))?$/,(m,a,b,t)=>`Se pronostica inundación ${w(a).toLowerCase()} en el ${b.replace(' and ',' y el ')}${t?' hacia las '+WHEN(t):''}`],
+ [/^(Minor|Moderate|Major) flooding on the (.+) now$/,(m,a,b)=>`Inundación ${w(a).toLowerCase()} ahora en el ${b.replace(' and ',' y el ')}`],
+ [/^(Pompton|Passaic) at (.+):$/,(m,a,b)=>`${a} en ${b}:`],
+ [/^(last read )?([\d.]+ ft)(?:, (rising|falling|steady))?\.$/,(m,a,b,c)=>`${a?'última lectura ':''}${b}${c?', '+w(c):''}.`],
+ [/^Forecast to peak near (.+?) around (.+?)(, when the forecast ends)?\.$/,(m,a,b,c)=>`Pico pronosticado cerca de ${a} hacia las ${WHEN(b)}${c?', cuando termina el pronóstico':''}.`],
+ [/^Some data is missing or old: (.+)\.$/,(m,a)=>`Faltan datos o son viejos: ${a.replace('official warnings','avisos oficiales')}.`],
+ [/^(River|Example) levels from (.+)$/,(m,a,b)=>`${a==='River'?'Niveles de los ríos de las':'Niveles de ejemplo de las'} ${b}`],
+ [/^(Flash Flood Warning|Flash Flood Watch|Flood Warning|Flood Watch|Flood Advisory): (.+)$/,(m,a,b)=>`${w(a)}: ${b}`],[/^Issued (.+)$/,(m,a)=>`Emitido ${a}`],
+ [/^(Snow|Rain|Storms) (likely|possible) (now|around (.+))$/,(m,a,b,c,t)=>`${{Snow:'Nieve',Rain:'Lluvia',Storms:'Tormentas'}[a]} ${b==='likely'?'probable':'posible'} ${t?'hacia las '+WHEN(t):'ahora'}`],
+ [/^Feels like (.+)\.$/,(m,a)=>`Sensación de ${a}.`],[/^Wind (\d+) mph(?: from the (\w+))?(?:, gusts to (\d+))?\.$/,(m,a,b,c)=>`Viento de ${a} mph${b?' del '+w(b):''}${c?', ráfagas de '+c:''}.`],[/^Highest chance (\d+%)\.$/,(m,a)=>`Probabilidad máxima: ${a}.`],[/^Sunset (.+)\.$/,(m,a)=>`Puesta del sol: ${a}.`],[/^Measured (.+) at (\w+) airport\.$/,(m,a,b)=>`Medido a las ${a} en el aeropuerto de ${b}.`],[/^Freezing by about (.+)\.$/,(m,a)=>`Temperatura de congelación hacia las ${WHEN(a)}.`],[/^Radar: (\d+) minutes ago\.$/,(m,a)=>`Radar: hace ${a} minutos.`],
+ [/^(.+? mi)les, about (\d+) minutes with no traffic\.$/,(m,a,b)=>`${a}llas, unos ${b} minutos sin tráfico.`],[/^Checked at (.+)\.$/,(m,a)=>`Revisado a las ${a}.`],[/^It crosses mapped water at (\d+) short spots?\.$/,(m,a)=>`Cruza agua del mapa en ${a} ${a==='1'?'tramo corto':'tramos cortos'}.`],
+ [/^On the flood map, water reaches this spot when the (\w+) at (.+) is at (.+)\.$/,(m,a,b,c)=>`En el mapa, el agua llega a este lugar cuando el ${a} en ${b} está a ${c}.`],[/^Water is mapped here from the lowest level, (.+), at the (\w+) at (.+)\.$/,(m,a,b,c)=>`El mapa muestra agua aquí desde el nivel más bajo, ${a}, en el ${b} en ${c}.`],[/^On the flood map this spot is dry at (.+) and has water at (.+), measured at the (\w+) at (.+)\.$/,(m,a,b,c,d)=>`En el mapa, este lugar está seco a ${a} y tiene agua a ${b}, medido en el ${c} en ${d}.`],
+ [/^The river is (.+?) now(?:, with a forecast peak of (.+)|( and is forecast to ease)|(, with no current forecast))\.$/,(m,a,b,c)=>`El río está a ${a} ahora${b?`, con un pico pronosticado de ${b}`:c?' y se pronostica que bajará':', sin pronóstico actual'}.`],[/^That leaves about (.+?)( of room|, no more than forecasts here have typically missed by)\.$/,(m,a,b)=>`Quedan unos ${a}${b===' of room'?' de margen':', no más de lo que suelen fallar los pronósticos aquí'}.`],[/^Dry even with the (\w+) at (.+) at ([\d.]+ ft), the highest level mapped\.$/,(m,a,b,c)=>`Seco incluso con el ${a} en ${b} a ${c}, el nivel más alto del mapa.`],[/^High-risk zone (.+)$/,(m,a)=>`Zona de alto riesgo ${a}`],[/^Your location, within about (.+)$/,(m,a)=>`Su ubicación, con un margen de ${a}`],
+ [/^River levels: (.+)\.$/,(m,a)=>`Niveles: ${a.replace(/map drawn at/g,'mapa a')}.`],[/^Colored areas are where NOAA maps water with the (\w+) at (.+) at ([\d.]+ ft)\.$/,(m,a,b,c)=>`Las zonas de color son donde NOAA muestra agua con el ${a} en ${b} a ${c}.`],[/^No map for (.+) right now\.$/,(m,a)=>`No hay mapa para ${a} en este momento.`],[/^, (minor|moderate|major|no) flooding$|^, near flood stage$/,(m,a)=>a?`, ${a==='no'?'sin inundación':'inundación '+w(a)}`:', cerca del nivel de inundación'],
+ [/^(\w+) at (.+?) reaches (minor|moderate|major) flooding, ([\d.]+ ft)(, its forecast peak)?$/,(m,a,b,c,d,e)=>`${a} en ${b} llega a inundación ${w(c)}, ${d}${e?', su pico pronosticado':''}`],[/^(\w+) at (.+?) drops below flood stage$/,(m,a,b)=>`${a} en ${b} baja del nivel de inundación`],[/^(\w+) at (.+?) eases to (\w+) flooding$/,(m,a,b,c)=>`${a} en ${b} baja a inundación ${w(c)}`],[/^(\w+) at (.+?) peaks near ([\d.]+ ft)(, or keeps rising after the forecast ends)?$/,(m,a,b,c,d)=>`${a} en ${b} llega a su pico cerca de ${c}${d?', o sigue subiendo después del pronóstico':''}`],[/^The forecast ends with flooding still under way at (.+)$/,(m,a)=>`El pronóstico termina con inundación todavía en ${a}`],
+ [/^(\w+) at (.+?): ([\d.]+ ft) at (.+?), (.+)$/,(m,a,b,c,d,e)=>`${a} en ${b}: ${c} a las ${d}, ${w(e)}`],[/^(.+): ([\d.]+ ft) (measured|forecast)$/,(m,a,b,c)=>`${a}: ${b} ${c==='measured'?'medido':'pronosticado'}`],[/^Dashed: official forecast, issued (.+)\.$/,(m,a)=>`Punteada: pronóstico oficial, emitido ${a}.`],[/^(Minor|Moderate|Major) ([\d.]+ ft)$/,(m,a,b)=>`${w(a)} ${b}`],[/^off by (.+)$/,(m,a)=>`error de ${a}`],[/^(\w+) at (.+) against past floods$/,(m,a,b)=>`${a} en ${b} frente a inundaciones pasadas`],[/^This week's high, (.+?), would rank number (\d+) on NOAA's list of recorded crests here\.$/,(m,a,b)=>`El máximo de esta semana, ${a}, sería el número ${b} en la lista de crecidas de NOAA aquí.`],[/^This week's high is (.+?), below flood stage\.$/,(m,a)=>`El máximo de esta semana es ${a}, bajo el nivel de inundación.`],
+ [/^about (.+)$/,(m,a)=>`hacia las ${WHEN(a)}`],[/^([\d.]+ ft) above now$/,(m,a)=>`${a} más que ahora`],[/^(\d+) of (\d+) rivers upstream (?:is|are) still rising, so more water is on the way\.$/,(m,a,b)=>`${a} de ${b} ríos de arriba siguen subiendo, así que viene más agua.`],[/^None of the (\d+) rivers upstream with a trend is rising\.$/,(m,a)=>`Ninguno de los ${a} ríos de arriba con tendencia está subiendo.`],[/^(up|down) (.+) in 6 hours$/,(m,a,b)=>`${a==='up'?'subió':'bajó'} ${b} en 6 horas`],[/^([\d,.]+) cu ft\/s$/,(m,a)=>`${a} pies³/s`],[/^old, (.+)$/,(m,a)=>`vieja, ${tr(a)}`],[/^(\d+) (min|hours|days) ago$/,(m,a,b)=>`hace ${a} ${{min:'min',hours:'horas',days:'días'}[b]}`],[/^(.+) River, (.+)$/,(m,a,b)=>`Río ${a}, ${b}`],
+ [/^([\d.]+) in fell in Lincoln Park in the past 3 days\.$/,(m,a)=>`Cayeron ${a} pulgadas en Lincoln Park en los últimos 3 días.`],[/^(\S+) to (\S+)$/,(m,a,b)=>`${a} a ${b}`],[/^([\d.]+) to ([\d.]+) in$/,(m,a,b)=>`${a} a ${b} pulg.`],[/^About ([\d.]+) in$/,(m,a)=>`Unas ${a} pulg.`],
+ [/^(Winter|Ice|Wind|High|Cold|Extreme|Heat|Severe|Tornado|Dense)([A-Za-z ]+): (.+)$/,(m,a,b,c)=>`${ES[a+b]||a+b}: ${c}`],[/^For (.+)\.$/,(m,a)=>`Para ${a}.`],[/^These are the four most serious of (\d+) gauges\.$/,(m,a)=>`Estos son los cuatro más graves de ${a} medidores.`],[/^(\d+) of (\d+) gauges (?:is|are) at flood stage now\.$/,(m,a,b)=>`${a} de ${b} medidores están en nivel de inundación ahora.`],[/^None of the (\d+) gauges reporting is at flood stage\.$/,(m,a)=>`Ninguno de los ${a} medidores está en nivel de inundación.`],[/^(\d+) (?:is|are) forecast to get worse\.$/,(m,a)=>`Se pronostica que ${a} empeorará${a==='1'?'':'n'}.`],[/^peak ([\d.]+ ft) (.+)$/,(m,a,b)=>`pico ${a} ${WHEN(b)}`],[/^No river gauge with flood levels covers (.+)\.$/,(m,a)=>`Ningún medidor con niveles de inundación cubre ${a}.`],[/^The Weather Service list names no roads in (.+)\.$/,(m,a)=>`La lista del Servicio Meteorológico no nombra calles en ${a}.`],[/^The map for the (\w+) at (.+) shows no water at this spot up to (.+)\.$/,(m,a,b,c)=>`El mapa del ${a} en ${b} no muestra agua en este lugar hasta ${c}.`],[/^That leaves about (.+?), which is close enough to watch\.$/,(m,a)=>`Quedan unos ${a}, lo bastante cerca para estar atento.`],[/^Street address, (.+)$/,(m,a)=>`Dirección, ${a}`],[/^(Pompton|Passaic) River at (.+)$/,(m,a,b)=>`Río ${a} en ${b}`],[/^(Rockaway|Whippany|Pequannock|Black|Raritan), (.+)$/,(m,a,b)=>`${a}, ${b.replace('above the dam','antes de la presa').replace('below the dam','después de la presa')}`],[/^until (.+)\.$/,(m,a)=>`hasta ${a}.`],[/^(\w+) at (.+)$/,(m,a,b)=>`${a} en ${b}`],[/^Taken (.+?)(\.?)$/,(m,a,b)=>`Tomada ${a}${b}`],[/^Loaded (.+)$/,(m,a)=>`Cargado ${a}`],[/^Failed\.$/,()=>'Falló.'],[/^Last good (.+)$/,(m,a)=>`Último dato bueno ${tr(a)}`],[/^(\d+ [AP]M) (tonight|today)$/,(m,a,b)=>`${a} ${WHEN(b)}`]]:[];
+const pies=x=>x.replace(/(\d) ft\b/g,'$1 pies').replace(/\blas 1 (AM|PM)/g,'la 1 $1'),missed=new Set();
+function tr(x){if(/^[\d.]+ ft$/.test(x))return pies(x);if(ES[x]!==undefined)return pies(ES[x]);for(const[a,f]of RX){const m=a.exec(x);if(m)return pies(f(...m))}return null}
+const done=new WeakMap();
+function swap(n){
+ const v=n.nodeValue;if(!/[a-z]{2}/i.test(v)||done.get(n)===v)return;const p=n.parentElement;if(!p||p.closest('script,style,[data-en],#lang,.leaflet-control-attribution'))return;
+ const c=v.trim().replace(/\s+/g,' ');let o=ES[c]!==undefined?pies(ES[c]):/[.!?]\s/.test(c)?null:tr(c);
+ if(o===null)o=c.split(/(?<=[.!?])\s+/).map(q=>{const z=tr(q);if(z===null)missed.add(q);return z??q}).join(' ');
+ const y=/^\s/.exec(v)?' ':'',z=/\s$/.exec(v)?' ':'';done.set(n,y+o+z);if(y+o+z!==v)n.nodeValue=y+o+z;
+}
+function walk(e){if(e.nodeType===3)return swap(e);if(e.nodeType!==1)return;for(const a of['placeholder','aria-label'])if(e.hasAttribute?.(a)){const t=tr(e.getAttribute(a));if(t)e.setAttribute(a,t)}const t=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);while(t.nextNode())swap(t.currentNode);e.querySelectorAll?.('[placeholder],[aria-label]').forEach(q=>{for(const a of['placeholder','aria-label']){const t=q.hasAttribute(a)&&tr(q.getAttribute(a));if(t)q.setAttribute(a,t)}})}
+if(es){document.documentElement.lang='es';$('lang').textContent='English';document.title='MorrisCountyFlood&Weather';walk(document.body);new MutationObserver(q=>{for(const m of q){if(m.type==='characterData')swap(m.target);else m.addedNodes.forEach(walk)}}).observe(document.body,{childList:true,characterData:true,subtree:true})}
+const theme=()=>{const d=document.documentElement.dataset.look==='space';$('look').textContent=d?'Day view':'Space view';document.querySelector('meta[name=theme-color]').content=d?'#0a0535':'#0a3a45'};theme();
+$('look').onclick=()=>{const e=document.documentElement;e.dataset.look=e.dataset.look==='space'?'plain':'space';try{localStorage.lpfwLook=e.dataset.look}catch{}theme()};
+$('lang').onclick=()=>{try{localStorage.lpfwLang=es?'en':'es'}catch{}location.reload()};
+globalThis.lpfwMissed=()=>[...missed];
+
+// ---------- Start ----------
+try{const o=JSON.parse(localStorage.lpfw);if(o?.g&&Date.now()-o.at<48*H){S=o;for(const k in S.ok)S.ok[k].ok=false}}catch{}
+if(S.wx&&(S.wx.tw??'')!==town)S.wx=null;dress();if(S.at)paint();
+load();cams();
+for(const[i,f]of[['map',startMap],['radar',startRadar],['rmap',startWays]]){const o=new IntersectionObserver(e=>{if(e[0].isIntersecting){o.disconnect();f()}},{rootMargin:'600px'});o.observe($(i))}
+if(location.protocol==='https:')navigator.serviceWorker?.register?.('sw.js').catch(()=>{});
+let last=Date.now();const tick=()=>{if(document.hidden)return;stale();if(Date.now()-last>10*6e4-2e3){last=Date.now();load();cams();frames()}else if(!sample)paint()};
+setInterval(tick,6e4);document.addEventListener('visibilitychange',tick);
+let cw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==cw){cw=innerWidth;river(look(gid))}});
+globalThis.lpfwState=()=>S;
+}
+</script>
+<script type="application/json" id="sample">{"g":{"PPPN4":{"obs":[[1797908400000,9.44],[1797912000000,9.44],[1797915600000,9.43],[1797919200000,9.42],[1797922800000,9.42],[1797926400000,9.41],[1797930000000,9.4],[1797933600000,9.4],[1797937200000,9.39],[1797940800000,9.38],[1797944400000,9.38],[1797948000000,9.37],[1797951600000,9.36],[1797955200000,9.36],[1797958800000,9.37],[1797962400000,9.37],[1797966000000,9.37],[1797969600000,9.36],[1797973200000,9.36],[1797976800000,9.35],[1797980400000,9.35],[1797984000000,9.33],[1797987600000,9.31],[1797991200000,9.3],[1797994800000,9.3],[1797998400000,9.31],[1798002000000,9.31],[1798005600000,9.31],[1798009200000,9.31],[1798012800000,9.31],[1798016400000,9.31],[1798020000000,9.31],[1798023600000,9.3],[1798027200000,9.3],[1798030800000,9.29],[1798034400000,9.29],[1798038000000,9.28],[1798041600000,9.28],[1798045200000,9.3],[1798048800000,9.31],[1798052400000,9.31],[1798056000000,9.31],[1798059600000,9.3],[1798063200000,9.28],[1798066800000,9.27],[1798070400000,9.26],[1798074000000,9.25],[1798077600000,9.25],[1798081200000,9.25],[1798084800000,9.25],[1798088400000,9.24],[1798092000000,9.25],[1798095600000,9.26],[1798099200000,9.29],[1798102800000,9.36],[1798106400000,9.52],[1798110000000,9.77],[1798113600000,10.09],[1798117200000,10.46],[1798120800000,10.95],[1798124400000,11.68],[1798128000000,13.09],[1798131600000,14.35],[1798135200000,15.16],[1798138800000,15.78],[1798142400000,16.25],[1798146000000,16.67],[1798149600000,17.06],[1798153200000,17.45],[1798156800000,17.76],[1798160400000,18.02],[1798164000000,18.19],[1798167600000,18.38],[1798171200000,18.56],[1798174800000,18.66],[1798178400000,18.74],[1798182000000,18.8],[1798185600000,18.85],[1798189200000,18.93],[1798192800000,18.99],[1798195500000,19.01],[1798196400000,19.01],[1798200000000,19.01],[1798203600000,19],[1798207200000,18.97],[1798210800000,18.94],[1798214400000,18.89],[1798218000000,18.75],[1798221600000,18.61],[1798225200000,18.52],[1798228800000,18.47],[1798232400000,18.43],[1798236000000,18.4],[1798239600000,18.33],[1798243200000,18.18],[1798246800000,18.02],[1798250400000,17.92],[1798254000000,17.85],[1798257600000,17.79],[1798261200000,17.74],[1798264800000,17.66],[1798268400000,17.5],[1798272000000,17.35],[1798275600000,17.26],[1798279200000,17.19],[1798282800000,17.1],[1798286400000,16.92],[1798290000000,16.72],[1798293600000,16.61],[1798297200000,16.53],[1798300800000,16.46],[1798304400000,16.38],[1798308000000,16.3],[1798311600000,16.2],[1798315200000,15.99],[1798318800000,15.77],[1798322400000,15.55],[1798326000000,15.45],[1798329600000,15.38],[1798333200000,15.3],[1798336800000,15.22],[1798340400000,15.14],[1798344000000,15.04],[1798347600000,14.76],[1798351200000,14.6],[1798354800000,14.52],[1798358400000,14.45],[1798362000000,14.39],[1798365600000,14.31],[1798369200000,14.23],[1798372800000,14.14],[1798376400000,13.84],[1798380000000,13.7],[1798383600000,13.65],[1798387200000,13.6],[1798390800000,13.56],[1798394400000,13.5],[1798398000000,13.44],[1798401600000,13.37],[1798405200000,13.3],[1798408800000,13.23],[1798412400000,13.16],[1798416000000,13.09],[1798419600000,13.01],[1798423200000,12.67],[1798426800000,12.57],[1798430400000,12.57],[1798434000000,12.57],[1798437600000,12.54],[1798441200000,12.52],[1798444800000,12.48],[1798448400000,12.45],[1798452000000,12.44],[1798455600000,12.41],[1798459200000,12.38],[1798462800000,12.34],[1798466400000,12.33],[1798470000000,12.38],[1798473600000,12.48],[1798477200000,12.63],[1798480800000,12.81],[1798484400000,13.03],[1798488000000,13.28],[1798491600000,13.48],[1798495200000,13.9],[1798498800000,14.34],[1798502400000,14.45],[1798506000000,14.48],[1798509600000,14.51],[1798513200000,14.54],[1798516800000,14.59],[1798520400000,14.65],[1798524000000,14.7],[1798527600000,14.74],[1798531200000,14.77],[1798534800000,14.81],[1798538400000,14.84],[1798546500000,14.88],[1798560900000,15.1]],"fc":[[1798567200000,14.8],[1798588800000,14.5],[1798610400000,14.1],[1798632000000,13.6],[1798653600000,13.2],[1798675200000,12.9],[1798696800000,12.6],[1798718400000,12.2],[1798740000000,11.9],[1798761600000,11.6],[1798783200000,11.4],[1798804800000,11.1]],"issued":1798556220000,"st":[13,16,18,19],"zero":159.07,"imp":[[21,"Flooding occurs across a large area from Jackson Avenue on the north and Riverside Drive on the south between the railroad tracks and the river."],[20,"Village section of Pompton Plains begins to flood."],[19,"Widespread flooding occurs in low lying areas of Wayne, Pequannock and Pompton Lakes."],[18.5,"Route 23, North and South, is impassable and closed."],[18,"Pequannock Avenue at Shady Street becomes impassable and blocks Roosevelt and Shady Streets. Oakwood at Shady Street becomes impassable. The first evacuations begin. Flooding occurs on West View Road and the Lower Riverview community areas of Wayne."],[17,"Pequannock Avenue at Roosevelt Street becomes impassable. Route 23 exit ramp at Alexander Avenue becomes impassable."],[12,"The first flooding begins in the area of River Road and Harrison Street."]],"cr":[[1314619200000,25.24],[450100800000,24.47],[1268568000000,22.77],[-50155200000,22.18],[1299931200000,22.11],[1176724800000,21.72],[1702987200000,21.21],[937569600000,21],[1112529600000,20.42],[1704888000000,20.38],[97588800000,20.37],[1315483200000,20.33],[1299499200000,20.28],[1303041600000,19.8],[1630584000000,19.58],[324216000000,19.56],[247924800000,18.65],[1128859200000,17.86],[1129204800000,17.56]],"alt":[1798560900000,15.1]},"PINN4":{"obs":[[1797908400000,17.74],[1797912000000,17.73],[1797915600000,17.72],[1797919200000,17.71],[1797922800000,17.7],[1797926400000,17.69],[1797930000000,17.68],[1797933600000,17.67],[1797937200000,17.66],[1797940800000,17.64],[1797944400000,17.63],[1797948000000,17.62],[1797951600000,17.61],[1797955200000,17.6],[1797958800000,17.59],[1797962400000,17.58],[1797966000000,17.56],[1797969600000,17.55],[1797973200000,17.54],[1797976800000,17.53],[1797980400000,17.52],[1797984000000,17.51],[1797987600000,17.5],[1797991200000,17.49],[1797994800000,17.48],[1797998400000,17.47],[1798002000000,17.46],[1798005600000,17.44],[1798009200000,17.43],[1798012800000,17.42],[1798016400000,17.41],[1798020000000,17.4],[1798023600000,17.41],[1798027200000,17.4],[1798030800000,17.38],[1798034400000,17.37],[1798038000000,17.36],[1798041600000,17.35],[1798045200000,17.34],[1798048800000,17.32],[1798052400000,17.31],[1798056000000,17.3],[1798059600000,17.29],[1798063200000,17.27],[1798066800000,17.26],[1798070400000,17.25],[1798074000000,17.24],[1798077600000,17.23],[1798081200000,17.22],[1798084800000,17.21],[1798088400000,17.19],[1798092000000,17.19],[1798095600000,17.19],[1798099200000,17.2],[1798102800000,17.24],[1798106400000,17.29],[1798110000000,17.36],[1798113600000,17.44],[1798117200000,17.53],[1798120800000,17.63],[1798124400000,17.83],[1798128000000,17.98],[1798131600000,18.12],[1798135200000,18.27],[1798138800000,18.42],[1798142400000,18.53],[1798146000000,18.64],[1798149600000,18.73],[1798153200000,18.83],[1798156800000,18.91],[1798160400000,19],[1798164000000,19.13],[1798167600000,19.22],[1798171200000,19.32],[1798174800000,19.46],[1798178400000,19.57],[1798182000000,19.66],[1798185600000,19.81],[1798189200000,19.91],[1798192800000,20.01],[1798196400000,20.13],[1798200000000,20.23],[1798203600000,20.33],[1798207200000,20.42],[1798210800000,20.5],[1798214400000,20.57],[1798218000000,20.63],[1798221600000,20.7],[1798225200000,20.75],[1798228800000,20.81],[1798232400000,20.86],[1798236000000,20.9],[1798239600000,20.94],[1798243200000,20.97],[1798246800000,21],[1798250400000,21.03],[1798254000000,21.05],[1798257600000,21.07],[1798261200000,21.09],[1798264800000,21.1],[1798268400000,21.11],[1798272000000,21.13],[1798275600000,21.14],[1798279200000,21.14],[1798282800000,21.15],[1798286400000,21.15],[1798290000000,21.16],[1798293600000,21.16],[1798296300000,21.17],[1798297200000,21.17],[1798300800000,21.16],[1798304400000,21.16],[1798308000000,21.16],[1798311600000,21.16],[1798315200000,21.15],[1798318800000,21.15],[1798322400000,21.15],[1798326000000,21.14],[1798329600000,21.12],[1798333200000,21.12],[1798336800000,21.11],[1798340400000,21.1],[1798344000000,21.09],[1798347600000,21.08],[1798351200000,21.07],[1798354800000,21.06],[1798358400000,21.05],[1798362000000,21.02],[1798365600000,21.02],[1798369200000,21.01],[1798372800000,20.99],[1798376400000,20.97],[1798380000000,20.96],[1798383600000,20.95],[1798387200000,20.93],[1798390800000,20.92],[1798394400000,20.89],[1798398000000,20.88],[1798401600000,20.86],[1798405200000,20.85],[1798408800000,20.83],[1798412400000,20.81],[1798416000000,20.79],[1798419600000,20.78],[1798423200000,20.75],[1798426800000,20.74],[1798430400000,20.72],[1798434000000,20.7],[1798437600000,20.68],[1798441200000,20.66],[1798444800000,20.65],[1798448400000,20.64],[1798452000000,20.62],[1798455600000,20.6],[1798459200000,20.58],[1798462800000,20.57],[1798466400000,20.55],[1798470000000,20.55],[1798473600000,20.58],[1798477200000,20.6],[1798480800000,20.62],[1798484400000,20.66],[1798488000000,20.69],[1798491600000,20.71],[1798495200000,20.73],[1798498800000,20.74],[1798502400000,20.75],[1798506000000,20.75],[1798509600000,20.75],[1798513200000,20.76],[1798516800000,20.76],[1798520400000,20.77],[1798524000000,20.78],[1798527600000,20.78],[1798531200000,20.78],[1798534800000,20.79],[1798538400000,20.79],[1798546500000,20.8],[1798560900000,20.81]],"fc":[[1798567200000,20.9],[1798588800000,21],[1798610400000,21],[1798632000000,20.9],[1798653600000,20.9],[1798675200000,20.8],[1798696800000,20.7],[1798718400000,20.6],[1798740000000,20.5],[1798761600000,20.5],[1798783200000,20.4],[1798804800000,20.4]],"issued":1798556220000,"st":[18,19,20,21],"zero":148.3,"imp":[[22,"Flooding stretches up to the southern portions on Montville. Lower Hook Mountain Road is subject to closures."],[21,"Widespread flooding in Fairfield, including Bloomfield Avenue. Residences between Route 80 and Route 46 flood. Route 46 East in Wayne is shut down. Commercial properties on Bloomfield Avenue in West Caldwell are flooded."],[19,"Street flooding begins in Fairfield including Camp Lane Road. Two Bridges Road is closed going into Lincoln Park and Wayne."]],"cr":[[1314705600000,24.12],[-2089972800000,23.2],[450187200000,22.9],[1268740800000,22.32],[1176897600000,22.32],[-771336000000,22.3],[1300017600000,22.04],[53524800000,21.84],[1315656000000,21.73],[1630670400000,21.66],[1703073600000,21.52],[845899200000,21.13],[1705060800000,21.04],[454939200000,20.88],[-1066737600000,20.8]],"alt":[1798560900000,20.81]},"SIGN4":{"obs":[[1797908400000,5.26],[1797912000000,5.24],[1797915600000,5.23],[1797919200000,5.21],[1797922800000,5.2],[1797926400000,5.19],[1797930000000,5.17],[1797933600000,5.16],[1797937200000,5.15],[1797940800000,5.14],[1797944400000,5.12],[1797948000000,5.11],[1797951600000,5.11],[1797955200000,5.1],[1797958800000,5.08],[1797962400000,5.08],[1797966000000,5.06],[1797969600000,5.06],[1797973200000,5.04],[1797976800000,5.03],[1797980400000,5.02],[1797984000000,5.01],[1797987600000,5],[1797991200000,4.99],[1797994800000,4.98],[1797998400000,4.97],[1798002000000,4.95],[1798005600000,4.94],[1798009200000,4.92],[1798012800000,4.91],[1798016400000,4.9],[1798020000000,4.89],[1798023600000,4.88],[1798027200000,4.87],[1798030800000,4.87],[1798034400000,4.86],[1798038000000,4.85],[1798041600000,4.84],[1798045200000,4.83],[1798048800000,4.83],[1798052400000,4.83],[1798056000000,4.82],[1798059600000,4.82],[1798063200000,4.81],[1798066800000,4.79],[1798070400000,4.79],[1798074000000,4.78],[1798077600000,4.78],[1798081200000,4.75],[1798084800000,4.75],[1798088400000,4.74],[1798092000000,4.74],[1798095600000,4.75],[1798099200000,4.83],[1798102800000,4.96],[1798106400000,5.21],[1798110000000,5.49],[1798113600000,5.79],[1798117200000,6.09],[1798120800000,6.34],[1798124400000,6.72],[1798128000000,6.95],[1798131600000,7.11],[1798135200000,7.25],[1798138800000,7.4],[1798142400000,7.5],[1798146000000,7.59],[1798149600000,7.69],[1798153200000,7.76],[1798156800000,7.82],[1798160400000,7.89],[1798164000000,8],[1798167600000,8.11],[1798171200000,8.23],[1798174800000,8.36],[1798178400000,8.52],[1798182000000,8.69],[1798185600000,8.86],[1798189200000,9.01],[1798192800000,9.15],[1798196400000,9.27],[1798200000000,9.4],[1798203600000,9.54],[1798207200000,9.65],[1798210800000,9.78],[1798214400000,9.89],[1798218000000,10.01],[1798221600000,10.13],[1798225200000,10.23],[1798228800000,10.34],[1798232400000,10.4],[1798236000000,10.52],[1798239600000,10.59],[1798243200000,10.7],[1798246800000,10.78],[1798250400000,10.84],[1798254000000,10.93],[1798257600000,10.93],[1798261200000,11.04],[1798264800000,11.09],[1798268400000,11.14],[1798272000000,11.2],[1798275600000,11.25],[1798279200000,11.3],[1798282800000,11.34],[1798286400000,11.39],[1798290000000,11.39],[1798293600000,11.46],[1798297200000,11.5],[1798300800000,11.53],[1798304400000,11.57],[1798308000000,11.52],[1798311600000,11.62],[1798315200000,11.64],[1798317900000,11.65],[1798318800000,11.63],[1798322400000,11.62],[1798326000000,11.59],[1798329600000,11.6],[1798333200000,11.57],[1798336800000,11.65],[1798340400000,11.63],[1798344000000,11.62],[1798347600000,11.61],[1798351200000,11.6],[1798354800000,11.6],[1798358400000,11.56],[1798362000000,11.57],[1798365600000,11.51],[1798369200000,11.53],[1798372800000,11.51],[1798376400000,11.44],[1798380000000,11.45],[1798383600000,11.38],[1798387200000,11.42],[1798390800000,11.39],[1798394400000,11.37],[1798398000000,11.33],[1798401600000,11.29],[1798405200000,11.27],[1798408800000,11.22],[1798412400000,11.21],[1798416000000,11.14],[1798419600000,11.11],[1798423200000,11.11],[1798426800000,11.06],[1798430400000,11.04],[1798434000000,11],[1798437600000,10.95],[1798441200000,10.91],[1798444800000,10.88],[1798448400000,10.84],[1798452000000,10.83],[1798455600000,10.79],[1798459200000,10.73],[1798462800000,10.72],[1798466400000,10.72],[1798470000000,10.69],[1798473600000,10.75],[1798477200000,10.75],[1798480800000,10.8],[1798484400000,10.83],[1798488000000,10.86],[1798491600000,10.85],[1798495200000,10.84],[1798498800000,10.83],[1798502400000,10.82],[1798506000000,10.8],[1798509600000,10.81],[1798513200000,10.8],[1798516800000,10.79],[1798520400000,10.77],[1798524000000,10.75],[1798527600000,10.83],[1798531200000,10.83],[1798534800000,10.82],[1798538400000,10.85],[1798548300000,10.84],[1798562700000,10.85]],"fc":[[1798567200000,10.8],[1798588800000,10.9],[1798610400000,10.9],[1798632000000,10.9],[1798653600000,10.8],[1798675200000,10.7],[1798696800000,10.6],[1798718400000,10.4],[1798740000000,10.2],[1798761600000,10],[1798783200000,9.8],[1798804800000,9.5]],"issued":1798556220000,"st":[7,8.5,10,12],"zero":155.02,"imp":[[13,"Flooding increases and spreads across Lincoln Park between the Meadows Golf Club and the Pompton River. Flooding spreads across Fairfield in the vicinity of Big Piece Road. Horseneck Road in Fairfield becomes impassable."],[11,"Little Falls Road in Fairfield floods. Flooding increases across the Singac section of Little Falls."],[10,"Two Bridges Road in Fairfield begins to flood. Finns Drive, Siesta Drive, and Market street in Wayne are all susceptible to flooding. William Street, Louis Street, and Zeliff Avenue in Little Falls can begin to flood. Portions of Lincoln Park become impassable. The Meadows Golf Club in Lincoln Park floods."],[8.5,"Portions of the Wayne Town Center parking lot begin to flood. Hobson Avenue and Riverlawn Drive in Wayne begin to flood. Fairfield Road, Fayette Avenue, and Riversedge Road in Wayne can flood as water backs up the Pompton River. Lincoln Boulevard in Lincoln Park can also flood due to backwater up the Pompton river. The Pequannock River Park also floods."]],"cr":[[1703073600000,12.44],[1705060800000,11.95],[1630670400000,11.45],[1399118400000,9.65],[1703937600000,9.47],[1545566400000,9.38],[1649592000000,9.27]],"alt":[1798562700000,10.85]},"LTFN4":{"obs":[[1798142400000,5.97],[1798146000000,6.03],[1798149600000,6.08],[1798153200000,6.18],[1798156800000,6.21],[1798160400000,6.24],[1798164000000,6.35],[1798167600000,6.43],[1798171200000,6.54],[1798174800000,6.67],[1798178400000,6.82],[1798182000000,6.93],[1798185600000,7.11],[1798189200000,7.24],[1798192800000,7.34],[1798196400000,7.45],[1798200000000,7.56],[1798203600000,7.65],[1798207200000,7.76],[1798210800000,7.82],[1798214400000,7.93],[1798218000000,8.05],[1798221600000,8.1],[1798225200000,8.24],[1798228800000,8.32],[1798232400000,8.42],[1798236000000,8.48],[1798239600000,8.54],[1798243200000,8.62],[1798246800000,8.67],[1798250400000,8.75],[1798254000000,8.88],[1798257600000,8.88],[1798261200000,8.94],[1798264800000,8.99],[1798268400000,9.08],[1798272000000,9.13],[1798275600000,9.18],[1798279200000,9.21],[1798282800000,9.27],[1798286400000,9.3],[1798290000000,9.35],[1798293600000,9.36],[1798297200000,9.43],[1798300800000,9.46],[1798304400000,9.5],[1798308000000,9.5],[1798311600000,9.53],[1798315200000,9.54],[1798318800000,9.57],[1798322400000,9.61],[1798326000000,9.63],[1798329600000,9.65],[1798333200000,9.63],[1798335000000,9.69],[1798336800000,9.66],[1798340400000,9.67],[1798344000000,9.67],[1798347600000,9.66],[1798351200000,9.63],[1798354800000,9.62],[1798358400000,9.59],[1798362000000,9.58],[1798365600000,9.56],[1798369200000,9.53],[1798372800000,9.51],[1798376400000,9.47],[1798380000000,9.51],[1798383600000,9.46],[1798387200000,9.48],[1798390800000,9.44],[1798394400000,9.42],[1798398000000,9.38],[1798401600000,9.4],[1798405200000,9.34],[1798408800000,9.35],[1798412400000,9.27],[1798416000000,9.21],[1798419600000,9.25],[1798423200000,9.2],[1798426800000,9.14],[1798430400000,9.12],[1798434000000,9.11],[1798437600000,9.02],[1798441200000,8.99],[1798444800000,8.98],[1798448400000,8.95],[1798452000000,8.93],[1798455600000,8.87],[1798459200000,8.84],[1798462800000,8.83],[1798466400000,8.77],[1798470000000,8.8],[1798473600000,8.93],[1798477200000,9.02],[1798480800000,9.07],[1798484400000,9.21],[1798488000000,9.3],[1798491600000,9.23],[1798495200000,9.1],[1798498800000,8.98],[1798502400000,8.95],[1798506000000,8.93],[1798509600000,8.9],[1798513200000,8.94],[1798516800000,8.87],[1798520400000,8.88],[1798524000000,8.84],[1798527600000,8.89],[1798531200000,8.86],[1798534800000,8.87],[1798538400000,8.9],[1798547400000,8.89],[1798563600000,8.89]],"fc":[[1798567200000,8.9],[1798588800000,8.9],[1798610400000,9],[1798632000000,9],[1798653600000,8.9],[1798675200000,8.8],[1798696800000,8.7],[1798718400000,8.5],[1798740000000,8.3],[1798761600000,8.1],[1798783200000,7.9],[1798804800000,7.7]],"issued":1798556220000,"st":[6.5,7,8,9],"zero":119.04,"imp":[[9.5,"Route 46 in Wayne is subject to closures. Riverside Drive in Wayne floods."],[9,"Widespread flooding occurs throughout Lincoln Park and Wayne with many evacuations. In Paterson, portions of River Street, Presidential Boulevard, Bridge Street, Tyler Street, Totowa Avenue and Mclean Boulevard are flooded."],[8.5,"Widespread flooding occurs in Fairfield."],[7,"Minor flooding begins in Lincoln Park, Wayne and Little Falls."]],"cr":[[1314705600000,14.19],[450187200000,12.91],[1176897600000,11.88],[1268740800000,11.87],[1300017600000,11.81],[1315569600000,11.05],[-50068800000,10.73],[1703073600000,10.29],[1112616000000,10.11],[454939200000,10.08],[937656000000,9.84],[-448286400000,9.45],[97761600000,9.45],[78321600000,9.45],[611582400000,9.44],[1630756800000,9.3]],"alt":[1798563600000,8.89]},"CAMN4":{"obs":[],"imp":[[10,"Charwood and Brook Roads begin to flood. Passaic Street begins to flood near the intersection of Osborne Avenue. Edward Court begins to flood."],[8,"Businesses along John F. Kennedy Parkway, west of the Morris Turnpike, begin to flood."],[6.5,"The Central and Bridge Avenue bridges in Chatham Township are subject to closures. Edgewood Road is closed."],[6,"Portions of the Shepard Kolluck Park in Chatham floods. River Road by Henry Drive is subject to closures."]],"cr":[],"alt":[1798560900000,6.17],"fc":[[1798567200000,6.1],[1798588800000,6.1],[1798610400000,6],[1798632000000,6],[1798653600000,5.9],[1798675200000,5.9],[1798696800000,5.8],[1798718400000,5.8],[1798740000000,5.7],[1798761600000,5.6],[1798783200000,5.6],[1798804800000,5.5]],"issued":1798556220000},"MILN4":{"obs":[],"imp":[[9.8,"Significant residential and commercial flooding in Long Hill Township."],[8,"Bungalow Terrace in Millington begins to flood. Lord Sterling Road in Millington begins to flood. Parking lots along Valley Road in Long Hill Township begin to flood."],[7,"Backyards floods along Madison Street in Long Hill Township due to backwater."]],"cr":[],"alt":[1798561800000,7.3],"fc":[[1798567200000,7.4],[1798588800000,7.3],[1798610400000,7.3],[1798632000000,7.2],[1798653600000,7.2],[1798675200000,7.1],[1798696800000,7],[1798718400000,6.9],[1798740000000,6.9],[1798761600000,6.8],[1798783200000,6.7],[1798804800000,6.5]],"issued":1798556220000},"BOTN4":{"obs":[],"imp":[[8,"Interstate Route 80 in Denville floods. Portions of Dover Township are under several feet of water."],[5,"Savage Road and other roads around Gardner Park in Denville flood."],[3.5,"The Rockaway River leaves its banks and floods adjacent parks and trails in Denville including Gardner park."],[2,"The Rockaway River leaves its banks and begins to flood the river parking lot at St. Clare's Hospital."]],"cr":[],"alt":[1798561800000,2.89],"fc":[[1798567200000,2.9],[1798588800000,2.7],[1798610400000,2.6],[1798632000000,2.4],[1798653600000,2.3],[1798675200000,2.2],[1798696800000,2.1],[1798718400000,2],[1798740000000,2],[1798761600000,1.9],[1798783200000,1.8],[1798804800000,1.8]],"issued":1798556220000},"BONN4":{"obs":[],"imp":[[7.7,"Change Bridge Road in Montville, north of Woodmont Road and south of Stiles Lane, floods. River Road in Montville floods near Condurso's Garden Center. Both roads are closed."],[6,"Flooding occurs on Vail Road in Montville. The Road heading into Parsippany is subject to closures."]],"cr":[],"alt":[1798560000000,5.43],"fc":[[1798567200000,5.4],[1798588800000,5.3],[1798610400000,5.1],[1798632000000,4.9],[1798653600000,4.7],[1798675200000,4.5],[1798696800000,4.3],[1798718400000,4.2],[1798740000000,4],[1798761600000,3.9],[1798783200000,3.8],[1798804800000,3.7]],"issued":1798556220000},"MCPN4":{"obs":[],"imp":[[6.5,"Both Main Streets in Butler and Bloomingdale flood. Several commercial properties are also flooded. The Hamburg Turnpike experiences significant flooding. Flooding expands to the east side of Bloomingdale. Sloan Park is flooded."],[5.5,"Road closures begin in both Butler and Bloomingdale due to flooding."]],"cr":[],"alt":[1798561500000,5.05],"fc":[[1798567200000,5],[1798588800000,4.9],[1798610400000,4.8],[1798632000000,4.7],[1798653600000,4.6],[1798675200000,4.5],[1798696800000,4.4],[1798718400000,4.3],[1798740000000,4.2],[1798761600000,4.1],[1798783200000,4],[1798804800000,4]],"issued":1798556220000},"WHIN4":{"obs":[],"imp":[],"cr":[],"alt":[1798560600000,3.68]},"PNBN4":{"obs":[],"imp":[],"cr":[],"alt":[1798561800000,8.69]},"PTVN4":{"obs":[],"imp":[],"cr":[],"alt":[1798560900000,2.64]},"HBRN4":{"obs":[],"imp":[],"cr":[],"alt":[1798559100000,7.53]}},"ok":{"River readings (USGS)":{"ok":true,"at":1798550100227,"good":1798550100227},"River forecasts (Weather Service)":{"ok":true,"at":1798550100269,"good":1798550100269},"Flood stages, impacts and past floods (NOAA)":{"ok":true,"at":1798550100284,"good":1798550100284},"Upstream rivers (USGS)":{"ok":true,"at":1798550100303,"good":1798550100303},"Upstream flood status (NOAA)":{"ok":true,"at":1798550100333,"good":1798550100333},"Seven-day rain forecast (NOAA)":{"ok":true,"at":1798550100349,"good":1798550100349},"Official warnings (Weather Service)":{"ok":true,"at":1798550100375,"good":1798550100375},"Weather (Weather Service)":{"ok":true,"at":1798550100000,"good":1798550100000}},"up":{"01387500":{"q":{"t":1798547400000,"v":2270,"b":null},"h":null},"01388000":{"q":{"t":1798547400000,"v":2240,"b":null},"h":null},"01382500":{"q":{"t":1798547400000,"v":829,"b":null},"h":null},"01387000":{"q":{"t":1798547400000,"v":1260,"b":null},"h":null},"01379500":{"q":{"t":1798547400000,"v":1410,"b":null},"h":null},"01381000":{"q":{"t":1798547400000,"v":1720,"b":null},"h":null},"01381800":{"q":{"t":1798547400000,"v":866,"b":null},"h":null},"01388910":{"q":null,"h":{"t":1798547400000,"v":11.5,"b":null}},"01388700":{"q":null,"h":{"t":1798547400000,"v":7.47,"b":7.45}},"01389492":{"q":null,"h":{"t":1798547400000,"v":11.78,"b":null}}},"rain72":1.64,"cat":{"BETN4":"minor","BONN4":"minor","CAMN4":"minor","LNPN4":"not_defined","MAWN4":"action","MCPN4":"action","PNBN4":"action","PPTN4":"no_flooding","WNQN4":"action"},"qpf":[[0.01,0.01],[0,0],[0,0],[0,0],[0,0]],"al":[{"e":"Flood Warning","w":"Passaic River at Pine Brook.","s":"Moderate flooding is occurring and major flooding is forecast.","t":"...The Flood Warning continues for the following rivers in New\nJersey...\n\nPassaic River At Chatham affecting Somerset and Morris Counties.\n\nPassaic River At Little Falls affecting Essex and Passaic Counties.\n\nPassaic River At Pine Brook affecting Essex, Morris and Passaic\nCounties.\n\nPassaic River Above Singac affecting Essex, Morris and Passaic\nCounties.\n\n.Major flooding impacts are expected along portions of the Passaic\nRiver through this week. An additional 1 to 2 inches of rain fell\nacross the Passaic River Basin on Monday. This will result in\nmoderate to major river flooding persisting for several days.\n\nFor the Passaic River...including Chatham, Little Falls, Pine Brook,\nSingac...Major flooding is forecast.\n\n* WHAT...Moderate flooding is occurring and major flooding is\nforecast.\n\n* WHERE...Passaic River at Pine Brook.\n\n* WHEN...Until further notice.\n\n* IMPACTS...At 21.0 feet, Widespread flooding in Fairfield, including\nBloomfield Avenue. Residences between Route 80 and Route 46 flood.\nRoute 46 East in Wayne is shut down. Commercial properties on\nBloomfield Avenue in West Caldwell are flooded.\n\n* ADDITIONAL DETAILS...\n- At 10:15 PM EST Monday the stage was 20.8 feet.\n- Recent Activity...The maximum river stage in the 24 hours ending\nat 10:15 PM EST Monday was 20.8 feet.\n- Forecast...The river is expected to rise to a crest of 21.2 feet\nTuesday evening.\n- Flood stage is 19.0 feet.\n- Flood History...This crest compares to a previous crest of 21.1\nfeet on 10/21/1996.\n- http://www.weather.gov/safety/flood","at":1798517220000,"end":1798646400000,"fl":1},{"e":"Flood Warning","w":"Passaic River at Little Falls.","s":"Moderate flooding is occurring and major flooding is forecast.","t":"...The Flood Warning continues for the following rivers in New\nJersey...\n\nPassaic River At Chatham affecting Somerset and Morris Counties.\n\nPassaic River At Little Falls affecting Essex and Passaic Counties.\n\nPassaic River At Pine Brook affecting Essex, Morris and Passaic\nCounties.\n\nPassaic River Above Singac affecting Essex, Morris and Passaic\nCounties.\n\n.Major flooding impacts are expected along portions of the Passaic\nRiver through this week. An additional 1 to 2 inches of rain fell\nacross the Passaic River Basin on Monday. This will result in\nmoderate to major river flooding persisting for several days.\n\nFor the Passaic River...including Chatham, Little Falls, Pine Brook,\nSingac...Major flooding is forecast.\n\n* WHAT...Moderate flooding is occurring and major flooding is\nforecast.\n\n* WHERE...Passaic River at Little Falls.\n\n* WHEN...Until further notice.\n\n* IMPACTS...At 9.5 feet, Route 46 in Wayne is subject to closures.\nRiverside Drive in Wayne floods. Flooding in Little Falls worsens\nas homes on William Street and Zeliff Avenue take on water. Arch\nStreet and Temple Street bridges in Paterson are subject to\nclosures. Also in Paterson, portions of Watson Street, Hillman\nStreet, Bergen Street, east Holsman Street, North 1st Street, Fifth\nAvenue, Sixth Avenue, and Goodwin Street are also subject to\nclosures due to flooding.\n\n* ADDITIONAL DETAILS...\n- At 10:30 PM EST Monday the stage was 8.9 feet.\n- Recent Activity...The maximum river stage in the 24 hours ending\nat 10:30 PM EST Monday was 9.3 feet.\n- Forecast...The river is expected to rise to a crest of 9.3 feet\nTuesday evening.\n- Flood stage is 7.0 feet.\n- Flood History...This crest compares to a previous crest of 9.3\nfeet on 09/04/2021.\n- http://www.weather.gov/safety/flood","at":1798517220000,"end":1798646400000,"fl":1},{"e":"Flood Warning","w":"Passaic River above Singac.","s":"Moderate flooding is occurring and moderate flooding is forecast. This approaches the flood of record.","t":"...The Flood Warning continues for the following rivers in New\nJersey...\n\nPassaic River At Chatham affecting Somerset and Morris Counties.\n\nPassaic River At Little Falls affecting Essex and Passaic Counties.\n\nPassaic River At Pine Brook affecting Essex, Morris and Passaic\nCounties.\n\nPassaic River Above Singac affecting Essex, Morris and Passaic\nCounties.\n\n.Major flooding impacts are expected along portions of the Passaic\nRiver through this week. An additional 1 to 2 inches of rain fell\nacross the Passaic River Basin on Monday. This will result in\nmoderate to major river flooding persisting for several days.\n\nFor the Passaic River...including Chatham, Little Falls, Pine Brook,\nSingac...Major flooding is forecast.\n\n* WHAT...Moderate flooding is occurring and moderate flooding is\nforecast. This approaches the flood of record.\n\n* WHERE...Passaic River above Singac.\n\n* WHEN...Until further notice.\n\n* IMPACTS...At 11.0 feet, Little Falls Road in Fairfield floods.\nFlooding increases across the Singac section of Little Falls.\n\n* ADDITIONAL DETAILS...\n- At 10:45 PM EST Monday the stage was 10.8 feet.\n- Recent Activity...The maximum river stage in the 24 hours ending\nat 10:45 PM EST Monday was 11.0 feet.\n- Forecast...The river is expected to rise to a crest of 11.2 feet\nTuesday evening.\n- Flood stage is 8.5 feet.\n- Flood History...This crest compares to a previous crest of 11.5\nfeet on 09/03/2021.\n- http://www.weather.gov/safety/flood","at":1798517220000,"end":1798646400000,"fl":1},{"fl":1,"e":"Flood Warning","w":"Passaic River at Chatham.","s":"Minor flooding is occurring and minor flooding is forecast.","t":"Minor flooding is occurring and minor flooding is forecast.","at":1798560360000,"end":1798689600000},{"fl":1,"e":"Flood Warning","w":"Rockaway River at Boonton Below Resvr.","s":"Minor flooding is occurring and minor flooding is forecast.","t":"Minor flooding is occurring and minor flooding is forecast.","at":1798560600000,"end":1798689600000}],"at":1798564200000,"wx":{"now":{"t":1798555980000,"f":42,"feel":38,"wind":7,"dir":320,"gust":22,"x":"Mostly Cloudy","k":"cloud"},"h":[[1798560000000,42,1,"part",1,""],[1798563600000,45,1,"part",1,""],[1798567200000,46,1,"cloud",1,""],[1798570800000,46,1,"cloud",1,""],[1798574400000,46,1,"cloud",1,""],[1798578000000,45,1,"cloud",1,""],[1798581600000,44,2,"cloud",1,""],[1798585200000,42,2,"cloud",0,""],[1798588800000,39,6,"cloud",0,""],[1798592400000,38,8,"cloud",0,""],[1798596000000,38,13,"cloud",0,""],[1798599600000,37,18,"rain",0,""],[1798603200000,37,23,"rain",0,""],[1798606800000,36,33,"snow",0,""],[1798610400000,35,51,"snow",0,""],[1798614000000,34,55,"snow",0,""],[1798617600000,34,59,"snow",0,""],[1798621200000,33,44,"snow",0,""],[1798624800000,33,38,"snow",0,""],[1798628400000,32,21,"snow",1,""],[1798632000000,32,14,"cloud",1,""],[1798635600000,31,9,"cloud",1,""],[1798639200000,34,0,"cloud",1,""],[1798642800000,36,0,"cloud",1,""],[1798646400000,38,0,"cloud",1,""],[1798650000000,40,0,"cloud",1,""]],"d":[[1798560000000,46,2,"cloud",1],[1798585200000,31,59,"snow",0],[1798628400000,41,21,"snow",1],[1798671600000,26,0,"clear",0],[1798714800000,45,0,"part",1],[1798758000000,26,0,"part",0],[1798801200000,45,0,"cloud",1],[1798844400000,28,22,"snow",0],[1798887600000,41,22,"snow",1],[1798930800000,23,12,"part",0],[1798974000000,40,9,"clear",1],[1799017200000,22,6,"clear",0]],"sun":[1798546876000,1798580243000]},"cw":[[[1798585200000,40,2,"cloud",1,"Partly Sunny"],[1798628400000,29,56,"snow",0,"Light Snow Likely"]],null,null,[[1798585200000,46,2,"cloud",1,"Partly Sunny"],[1798628400000,32,63,"snow",0,"Rain And Snow Likely"]],null,null]}</script>
+</body>
+</html>
