@@ -1,0 +1,82 @@
+# Phone alerts for Morris County Flood & Weather.
+# Checks NOAA river gauges and Weather Service warnings about every 15 minutes.
+# GitHub can run it late or skip a check, so it does not replace official alerts.
+name: Phone alerts
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: phone-alerts
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Load what was already sent
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: alerts-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: alerts-
+      - name: Check rivers and warnings
+        id: run
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+          TEST: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          cat > run.mjs <<'SCRIPT'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const E=process.env,FILE=E.STATE||'state.json',TEST=E.TEST==='true',PAGE='https://jortega83.github.io/MorrisCountyFlood-Weather/',H=36e5,now=Date.now();
+          const IDS={PPPN4:'Pompton River at Pompton Plains',PINN4:'Passaic River at Pine Brook',SIGN4:'Passaic River at Singac',LTFN4:'Passaic River at Little Falls',CAMN4:'Passaic River at Chatham',MILN4:'Passaic River at Millington',BONN4:'Rockaway River at Boonton',WHIN4:'Whippany River at Morristown',PNBN4:'Whippany River at Pine Brook',MCPN4:'Pequannock River at Macopin'};
+          const LV=['no_flooding','action','minor','moderate','major'],EN=['','','Minor flooding','Moderate flooding','Major flooding'],ES=['','','Inundación menor','Inundación moderada','Inundación mayor'];
+          const WANT=/flood|tornado|severe thunderstorm|winter storm|ice storm|blizzard|hurricane|tropical|high wind|extreme cold/i,SKIP=/statement|outlook/i;
+          let S={g:{},a:{},fail:0},first=true;try{S=JSON.parse(readFileSync(FILE,'utf8'));first=false}catch{}
+          const before=JSON.stringify(S),out=[];
+          const get=async u=>{const r=await fetch(u,{headers:{'User-Agent':'MorrisCountyFloodWeather ('+PAGE+')',Accept:'application/json'},signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error(u.slice(0,60)+' '+r.status);return r.json()};
+          const when=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'});
+          let rivers=0,warnings=0;const high=[];
+          try{
+            const j=await get((E.NOAA||'https://api.water.noaa.gov')+'/nwps/v1/gauges?bbox.xmin=-74.95&bbox.ymin=40.6&bbox.xmax=-74.15&bbox.ymax=41.15&srid=EPSG_4326');
+            for(const x of j.gauges||[]){
+              const n=IDS[x.lid],o=x.status?.observed;if(!n||!o||!(o.primary>-900))continue;const t=Date.parse(o.validTime),k=LV.indexOf(o.floodCategory);if(k<0||!(now-t<4*H))continue;
+              rivers++;const s=S.g[x.lid]??={top:0,low:0};if(k>1)high.push([k,`${n}: ${o.primary.toFixed(1)} ft, ${EN[k].toLowerCase()}`]);
+              if(k>1&&k>s.top){s.top=k;s.low=0;out.push({p:k===4?5:4,t:`${EN[k]}: ${n}`,m:`${o.primary.toFixed(1)} ft at ${when(t)}.\n${ES[k]}. ${o.primary.toFixed(1)} pies.`})}
+              else if(k>1)s.low=0;
+              else if(s.top){s.low||=now;if(now-s.low>6*H){out.push({p:2,t:`Below flood stage: ${n}`,m:`${o.primary.toFixed(1)} ft at ${when(t)}. Roads and basements can still be wet.\nPor debajo del nivel de inundación.`});s.top=0;s.low=0}}
+            }
+          }catch(e){console.log('Rivers:',e.message)}
+          try{
+            const j=await get((E.NWS||'https://api.weather.gov')+'/alerts/active?area=NJ');warnings=1;
+            for(const f of j.features){const a=f.properties;if(a.status!=='Actual'||!a.geocode?.SAME?.includes('034027')||!WANT.test(a.event)||SKIP.test(a.event)||a.messageType==='Cancel'||Date.parse(a.ends||a.expires)<now)continue;
+              const v=/\.([A-Z]{4}\.[A-Z]{2}\.[A-Z]\.\d{4})\.[^-/]*(?:-|\/)/.exec((a.parameters?.VTEC||[]).join(' '))?.[1],id=v||a.id,seen=S.a[id];S.a[id]=now;if(seen)continue;
+              const w=(/\* WHERE\.\.\.\s*([\s\S]*?)(?:\n\s*\n|$)/.exec(a.description||'')?.[1]||a.areaDesc||'').replace(/\s+/g,' ').slice(0,200);
+              out.push({p:/Tornado|Flash Flood Warning/.test(a.event)?5:4,t:a.event,m:`${w}${a.ends||a.expires?`\nUntil ${when(a.ends||a.expires)}.`:''}\nAlerta oficial del Servicio Meteorológico.`})}
+            for(const k in S.a)if(now-S.a[k]>10*24*H)delete S.a[k];
+          }catch(e){console.log('Warnings:',e.message)}
+          if(!rivers||!warnings){S.fail=(S.fail||0)+1;if(S.fail===8)out.push({p:3,t:'Alerts may be late',m:'NOAA or Weather Service data has not loaded for a while. Check the page and official warnings.\nLas alertas pueden tardar.'})}else S.fail=0;
+          if(first||TEST){const live=out.filter(x=>x.p>3);if(first)out.length=0;out.unshift({p:3,t:first?'River alerts are on':'Test alert',m:(high.length?'At flood stage now:\n'+high.sort((a,b)=>b[0]-a[0]).map(x=>x[1]).join('\n'):rivers?'No Morris County gauge is at flood stage right now.':'River data did not load on this check.')+(live.length&&first?`\nNew alerts will come here as they happen.`:'')})}
+          if(out.length>6){const n=out.length-6;out.length=6;out[5].m+=`\n${n} more on the page.`}
+          const send=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('status '+r.status+' '+(await r.text()).slice(0,120))};
+          let bad=0,ways=0;const tg=E.TELEGRAM_TOKEN&&E.TELEGRAM_CHAT,nt=E.NTFY_TOPIC;
+          if(!tg&&!nt){console.log('No place to send yet. Add NTFY_TOPIC, or TELEGRAM_TOKEN and TELEGRAM_CHAT, under Settings, Secrets and variables, Actions.');if(E.TEST==='true')process.exit(1);process.exit(0)}
+          const FOOT='\n\nNever drive through floodwater. In danger, call 911.\nUnofficial. ';
+          for(const x of out){
+            if(nt)try{await send(E.NTFY||'https://ntfy.sh',{topic:nt.trim(),title:x.t,message:x.m+FOOT.trimEnd(),priority:x.p,click:PAGE});ways++}catch(e){bad++;console.log('ntfy:',e.message)}
+            if(tg)try{await send((E.TG||'https://api.telegram.org')+'/bot'+E.TELEGRAM_TOKEN.trim()+'/sendMessage',{chat_id:E.TELEGRAM_CHAT.trim(),text:x.t+'\n'+x.m+FOOT+PAGE,disable_notification:x.p<3,link_preview_options:{is_disabled:true}});ways++}catch(e){bad++;console.log('Telegram:',e.message.replaceAll(E.TELEGRAM_TOKEN.trim(),'***'))}
+          }
+          console.log(`Gauges read: ${rivers}. Messages: ${out.length}. Sent: ${ways}. Failed: ${bad}.`);
+          if(ways||!out.length){if(JSON.stringify(S)!==before||first){writeFileSync(FILE,JSON.stringify(S));if(E.GITHUB_OUTPUT)writeFileSync(E.GITHUB_OUTPUT,'changed=true\n',{flag:'a'})}}
+          if(bad&&!ways)process.exit(1);
+          SCRIPT
+          node run.mjs
+      - name: Remember what was sent
+        if: always() && steps.run.outputs.changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: alerts-${{ github.run_id }}-${{ github.run_attempt }}
